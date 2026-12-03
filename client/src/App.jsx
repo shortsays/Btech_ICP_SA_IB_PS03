@@ -79,6 +79,7 @@ export function App() {
             element={
               <RacePage
                 nickname={nickname}
+                onNicknameChange={handleNicknameChange}
                 connectionStatus={connectionStatus}
               />
             }
@@ -86,12 +87,17 @@ export function App() {
 
           <Route
             path="/room/new"
-            element={<CreateRoomPage nickname={nickname} />}
+            element={
+              <CreateRoomPage
+                nickname={nickname}
+                onNicknameChange={handleNicknameChange}
+              />
+            }
           />
 
           <Route
             path="/practice"
-            element={<PracticePage />}
+            element={<PracticePage nickname={nickname} />}
           />
 
           <Route

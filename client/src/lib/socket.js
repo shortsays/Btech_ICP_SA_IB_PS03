@@ -44,6 +44,7 @@ export const SOCKET_EVENTS = {
     JOIN_ROOM: 'room:join',
     START_ROOM: 'room:start',
     LEAVE_ROOM: 'room:leave',
+    RENAME_RACER: 'room:rename',
   },
   SERVER: {
     ROOM_STATE: 'room:state',
