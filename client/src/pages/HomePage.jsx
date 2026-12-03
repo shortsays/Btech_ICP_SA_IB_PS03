@@ -180,8 +180,8 @@ export function HomePage({ nickname, onNicknameChange, connectionStatus }) {
         </Card>
       </section>
 
-      <section className="grid-3">
-        <Card>
+      <section className="grid-3 feature-grid">
+        <Card className="feature-card">
           <Badge tone="accent" style={{ marginBottom: '10px' }}>01 · Synchronized</Badge>
           <h3 style={{ margin: '0 0 6px', fontSize: '1.05rem' }}>Server-Clock Countdown</h3>
           <p style={{ margin: 0, color: 'var(--text-soft)', fontSize: '0.9rem' }}>
@@ -189,14 +189,14 @@ export function HomePage({ nickname, onNicknameChange, connectionStatus }) {
             <code className="mono">serverNow</code> so everyone launches on the exact same millisecond.
           </p>
         </Card>
-        <Card>
+        <Card className="feature-card">
           <Badge tone="info" style={{ marginBottom: '10px' }}>02 · Fair Play</Badge>
           <h3 style={{ margin: '0 0 6px', fontSize: '1.05rem' }}>Server-Calculated WPM</h3>
           <p style={{ margin: 0, color: 'var(--text-soft)', fontSize: '0.9rem' }}>
             Clients stream batched keystrokes every 200ms while the server validates accuracy, net WPM, and anti-cheat flags.
           </p>
         </Card>
-        <Card>
+        <Card className="feature-card">
           <Badge tone="success" style={{ marginBottom: '10px' }}>03 · Multi-Mode</Badge>
           <h3 style={{ margin: '0 0 6px', fontSize: '1.05rem' }}>Quotes, Code, Hinglish &amp; Numbers</h3>
           <p style={{ margin: 0, color: 'var(--text-soft)', fontSize: '0.9rem' }}>

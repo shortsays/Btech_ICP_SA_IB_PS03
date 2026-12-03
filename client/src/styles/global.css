@@ -68,6 +68,21 @@ button {
   width: 100%;
 }
 
+.page-enter {
+  animation: page-rise 240ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+@keyframes page-rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
 /* Navbar */
 .navbar {
   position: sticky;
@@ -239,6 +254,18 @@ button {
   display: flex;
   flex-direction: column;
   gap: 6px;
+  animation: drawer-slide 180ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+@keyframes drawer-slide {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 .mobile-drawer .nav-link {
@@ -328,15 +355,31 @@ button {
 }
 
 .btn-primary {
+  position: relative;
+  overflow: hidden;
   background: var(--accent);
   color: #0f1115;
   box-shadow: var(--accent-glow);
 }
 
+.btn-primary::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(120deg, transparent 20%, rgba(255, 255, 255, 0.35) 50%, transparent 80%);
+  transform: translateX(-110%);
+  transition: transform 420ms ease;
+  pointer-events: none;
+}
+
 .btn-primary:hover:not(:disabled) {
   background: #fde047;
   transform: translateY(-1px);
-  box-shadow: 0 0 26px rgba(250, 204, 21, 0.28);
+  box-shadow: 0 0 26px rgba(250, 204, 21, 0.32);
+}
+
+.btn-primary:hover:not(:disabled)::after {
+  transform: translateX(110%);
 }
 
 .btn-secondary {
@@ -429,6 +472,22 @@ button {
   background: currentColor;
   flex-shrink: 0;
   box-shadow: 0 0 8px currentColor;
+}
+
+.badge-success .status-dot,
+.badge-accent .status-dot {
+  animation: status-pulse 2s ease-in-out infinite;
+}
+
+@keyframes status-pulse {
+  0%, 100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.65;
+    transform: scale(1.25);
+  }
 }
 
 /* Inputs */
@@ -578,13 +637,21 @@ button {
 
 .progress-fill {
   height: 100%;
-  background: var(--accent);
+  background: linear-gradient(90deg, #eab308, var(--accent), #fde047);
+  background-size: 200% 100%;
   border-radius: var(--radius-full);
   transition: width 160ms ease-out;
+  animation: bar-sheen 2.4s linear infinite;
 }
 
 .progress-fill.done {
   background: var(--success);
+  animation: none;
+}
+
+@keyframes bar-sheen {
+  0% { background-position: 0% 50%; }
+  100% { background-position: 200% 50%; }
 }
 
 /* Typing Area */
@@ -609,6 +676,13 @@ button {
 .typing-shell.has-error {
   border-color: rgba(244, 63, 94, 0.65);
   box-shadow: 0 0 0 1px rgba(244, 63, 94, 0.2);
+  animation: error-nudge 220ms ease-in-out;
+}
+
+@keyframes error-nudge {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-3px); }
+  75% { transform: translateX(3px); }
 }
 
 .typing-hidden-input {
@@ -873,7 +947,14 @@ button {
 .racer-runner.done {
   border-color: var(--success);
   color: var(--success);
-  box-shadow: 0 0 12px rgba(34, 197, 94, 0.35);
+  box-shadow: 0 0 14px rgba(34, 197, 94, 0.45);
+  animation: finish-pop 340ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+@keyframes finish-pop {
+  0% { transform: translate(-50%, -50%) scale(0.85); }
+  60% { transform: translate(-50%, -50%) scale(1.18); }
+  100% { transform: translate(-50%, -50%) scale(1); }
 }
 
 .racer-metrics {
@@ -893,8 +974,10 @@ button {
 }
 
 .hero-card {
+  position: relative;
+  overflow: hidden;
   background:
-    radial-gradient(circle at top right, rgba(250, 204, 21, 0.08), transparent 46%),
+    radial-gradient(circle at top right, rgba(250, 204, 21, 0.1), transparent 48%),
     var(--surface);
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-lg);
@@ -903,6 +986,43 @@ button {
   flex-direction: column;
   justify-content: space-between;
   gap: 24px;
+}
+
+.hero-card::after {
+  content: '';
+  position: absolute;
+  top: -60px;
+  right: -60px;
+  width: 220px;
+  height: 220px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(250, 204, 21, 0.12), transparent 70%);
+  pointer-events: none;
+  animation: hero-orb 7s ease-in-out infinite alternate;
+}
+
+@keyframes hero-orb {
+  0% { transform: translate(0, 0) scale(1); opacity: 0.7; }
+  100% { transform: translate(-18px, 14px) scale(1.15); opacity: 1; }
+}
+
+.feature-card {
+  transition: transform var(--transition), border-color var(--transition), box-shadow var(--transition);
+  animation: page-rise 320ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+.feature-card:nth-child(2) {
+  animation-delay: 60ms;
+}
+
+.feature-card:nth-child(3) {
+  animation-delay: 120ms;
+}
+
+.feature-card:hover {
+  transform: translateY(-3px);
+  border-color: rgba(250, 204, 21, 0.35);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.26);
 }
 
 .hero-title {

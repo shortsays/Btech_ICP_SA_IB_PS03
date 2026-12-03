@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { BrowserRouter, Link, Route, Routes } from 'react-router-dom';
+import { BrowserRouter, Link, Route, Routes, useLocation } from 'react-router-dom';
 import { Navbar } from './components/Navbar.jsx';
 import { Card, EmptyState } from './components/UI.jsx';
 import { getSocket } from './lib/socket.js';
@@ -12,6 +12,115 @@ import { RacePage } from './pages/RacePage.jsx';
 import { SubmitTextPage } from './pages/SubmitTextPage.jsx';
 
 const NICKNAME_STORAGE_KEY = 'typerace_nickname';
+
+function AppShell({ nickname, onNicknameChange, connectionStatus }) {
+  const location = useLocation();
+
+  return (
+    <>
+      <Navbar
+        nickname={nickname.trim()}
+        connectionStatus={connectionStatus}
+      />
+
+      <main className="app-main">
+        <div key={location.pathname} className="page-enter">
+          <Routes>
+            <Route
+              path="/"
+              element={
+                <HomePage
+                  nickname={nickname}
+                  onNicknameChange={onNicknameChange}
+                  connectionStatus={connectionStatus}
+                />
+              }
+            />
+
+            <Route
+              path="/race/:roomId"
+              element={
+                <RacePage
+                  nickname={nickname}
+                  onNicknameChange={onNicknameChange}
+                  connectionStatus={connectionStatus}
+                />
+              }
+            />
+
+            <Route
+              path="/room/new"
+              element={
+                <CreateRoomPage
+                  nickname={nickname}
+                  onNicknameChange={onNicknameChange}
+                />
+              }
+            />
+
+            <Route
+              path="/practice"
+              element={<PracticePage nickname={nickname} />}
+            />
+
+            <Route
+              path="/u/:username"
+              element={<ProfilePage />}
+            />
+
+            <Route
+              path="/texts/submit"
+              element={<SubmitTextPage />}
+            />
+
+            <Route
+              path="/admin"
+              element={<AdminPage />}
+            />
+
+            <Route
+              path="*"
+              element={
+                <div className="container">
+                  <Card>
+                    <EmptyState
+                      title="Route not found"
+                      description="The arena page you requested does not exist."
+                      action={
+                        <Link
+                          to="/"
+                          className="btn btn-primary btn-sm"
+                        >
+                          Back to Home
+                        </Link>
+                      }
+                    />
+                  </Card>
+                </div>
+              }
+            />
+          </Routes>
+        </div>
+      </main>
+
+      <footer className="footer">
+        <div className="container footer-inner">
+          <span>
+            <strong style={{ color: 'var(--text)' }}>
+              TypeRace
+            </strong>{' '}
+            · Competitive Multiplayer Typing Arena
+          </span>
+
+          <span>
+            Server-verified Net WPM · 200ms keystroke batching · Built for
+            360px+ · Ready to Race
+          </span>
+        </div>
+      </footer>
+    </>
+  );
+}
 
 export function App() {
   const [nickname, setNickname] = useState(() => {
@@ -56,104 +165,11 @@ export function App() {
 
   return (
     <BrowserRouter>
-      <Navbar
-        nickname={nickname.trim()}
+      <AppShell
+        nickname={nickname}
+        onNicknameChange={handleNicknameChange}
         connectionStatus={connectionStatus}
       />
-
-      <main className="app-main">
-        <Routes>
-          <Route
-            path="/"
-            element={
-              <HomePage
-                nickname={nickname}
-                onNicknameChange={handleNicknameChange}
-                connectionStatus={connectionStatus}
-              />
-            }
-          />
-
-          <Route
-            path="/race/:roomId"
-            element={
-              <RacePage
-                nickname={nickname}
-                onNicknameChange={handleNicknameChange}
-                connectionStatus={connectionStatus}
-              />
-            }
-          />
-
-          <Route
-            path="/room/new"
-            element={
-              <CreateRoomPage
-                nickname={nickname}
-                onNicknameChange={handleNicknameChange}
-              />
-            }
-          />
-
-          <Route
-            path="/practice"
-            element={<PracticePage nickname={nickname} />}
-          />
-
-          <Route
-            path="/u/:username"
-            element={<ProfilePage />}
-          />
-
-          <Route
-            path="/texts/submit"
-            element={<SubmitTextPage />}
-          />
-
-          <Route
-            path="/admin"
-            element={<AdminPage />}
-          />
-
-          <Route
-            path="*"
-            element={
-              <div className="container">
-                <Card>
-                  <EmptyState
-                    title="Route not found"
-                    description="The arena page you requested does not exist."
-                    action={
-                      <Link
-                        to="/"
-                        className="btn btn-primary btn-sm"
-                      >
-                        Back to Home
-                      </Link>
-                    }
-                  />
-                </Card>
-              </div>
-            }
-          />
-        </Routes>
-      </main>
-
-      <footer className="footer">
-        <div className="container footer-inner">
-          <span>
-            <strong style={{ color: 'var(--text)' }}>
-              TypeRace
-            </strong>{' '}
-            · Competitive Multiplayer Typing Arena
-          </span>
-
-          <span>
-            Server-verified Net WPM · 200ms keystroke batching · Built for
-            360px+ · Ready to Race
-          </span>
-        </div>
-      </footer>
     </BrowserRouter>
   );
 }
