@@ -20,11 +20,15 @@ export function HomePage({ nickname, onNicknameChange, connectionStatus }) {
     let active = true;
 
     async function loadSummary() {
-      const [topRes, statsRes] = await Promise.all([api.getTodayTop(), api.getOnlineCount()]);
+      const [topRes, statsRes] = await Promise.all([
+        api.getLeaderboard({ period: 'daily', mode: 'all', limit: 5 }),
+        api.getOnlineCount(),
+      ]);
       if (!active) return;
 
-      if (topRes.ok && Array.isArray(topRes.data)) {
-        setTopState({ loading: false, items: topRes.data.slice(0, 5), isBackendConnected: true });
+      const items = topRes.data?.data?.items || topRes.data?.items;
+      if (topRes.ok && Array.isArray(items)) {
+        setTopState({ loading: false, items: items.slice(0, 5), isBackendConnected: true });
       } else {
         setTopState({ loading: false, items: [], isBackendConnected: false });
       }
@@ -139,7 +143,7 @@ export function HomePage({ nickname, onNicknameChange, connectionStatus }) {
                       </span>
                     </div>
                     <div className="mono" style={{ fontSize: '0.9rem', fontWeight: 700, color: 'var(--accent)' }}>
-                      {entry.netWpm ?? entry.wpm} WPM
+                      {entry.bestNetWpm ?? entry.netWpm ?? entry.wpm} WPM
                     </div>
                   </div>
                 ))}
@@ -147,7 +151,7 @@ export function HomePage({ nickname, onNicknameChange, connectionStatus }) {
             ) : (
               <EmptyState
                 title="No verified runs yet today"
-                description="Connect the leaderboard endpoint (/api/leaderboard/today) or finish a verified race to appear here."
+                description="Complete 10+ unflagged races or warm up in Practice to appear on Today's Top."
                 action={
                   <Link to="/practice" className="btn btn-secondary btn-sm">
                     Warm Up in Practice

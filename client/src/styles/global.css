@@ -10,6 +10,10 @@ body {
   margin: 0;
   padding: 0;
   background-color: var(--bg);
+  background-image:
+    radial-gradient(ellipse 80% 45% at 50% -10%, rgba(250, 204, 21, 0.065), transparent 65%),
+    radial-gradient(ellipse 60% 40% at 90% 10%, rgba(56, 189, 248, 0.035), transparent 60%);
+  background-attachment: fixed;
   color: var(--text);
   font-family: var(--font-sans);
   line-height: 1.5;
@@ -179,11 +183,14 @@ button {
   border-radius: var(--radius-lg);
   padding: 20px;
   min-width: 0;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.03);
+  transition: border-color var(--transition), box-shadow var(--transition);
 }
 
 .card-elevated {
-  background: var(--surface-elevated);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.025), transparent 36%), var(--surface-elevated);
   border-color: var(--border-strong);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 10px 30px rgba(0, 0, 0, 0.25);
 }
 
 .card-header {
@@ -258,6 +265,8 @@ button {
 
 .btn-primary:hover:not(:disabled) {
   background: #fde047;
+  transform: translateY(-1px);
+  box-shadow: 0 0 26px rgba(250, 204, 21, 0.28);
 }
 
 .btn-secondary {
@@ -447,11 +456,16 @@ button {
 
 /* Stats Card */
 .stat-card {
-  background: var(--surface);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.02), transparent 55%), var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
   padding: 16px;
   min-width: 0;
+  transition: border-color var(--transition), transform var(--transition);
+}
+
+.stat-card:hover {
+  border-color: var(--border-strong);
 }
 
 .stat-label {
@@ -505,10 +519,11 @@ button {
 /* Typing Area */
 .typing-shell {
   position: relative;
-  background: var(--surface);
+  background: linear-gradient(180deg, rgba(15, 17, 21, 0.35), transparent 28%), var(--surface);
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-lg);
-  padding: 24px;
+  padding: 24px 26px;
+  min-height: 152px;
   cursor: text;
   transition: border-color var(--transition), box-shadow var(--transition);
   user-select: none;
@@ -516,12 +531,13 @@ button {
 }
 
 .typing-shell.focused {
-  border-color: rgba(250, 204, 21, 0.45);
-  box-shadow: 0 0 0 1px rgba(250, 204, 21, 0.14);
+  border-color: rgba(250, 204, 21, 0.55);
+  box-shadow: 0 0 0 1px rgba(250, 204, 21, 0.16), 0 12px 32px rgba(0, 0, 0, 0.28);
 }
 
 .typing-shell.has-error {
-  border-color: rgba(244, 63, 94, 0.55);
+  border-color: rgba(244, 63, 94, 0.65);
+  box-shadow: 0 0 0 1px rgba(244, 63, 94, 0.2);
 }
 
 .typing-hidden-input {
@@ -656,6 +672,13 @@ button {
   color: var(--accent);
   line-height: 1;
   text-shadow: 0 0 28px rgba(250, 204, 21, 0.35);
+  animation: countdown-pop 0.85s ease-out infinite;
+}
+
+@keyframes countdown-pop {
+  0% { transform: scale(1.08); }
+  60% { transform: scale(1); }
+  100% { transform: scale(1); }
 }
 
 /* Racer Rows */
@@ -739,14 +762,23 @@ button {
 }
 
 .racer-track-fill {
+  width: 100%;
   height: 100%;
-  background: var(--accent);
+  background: linear-gradient(90deg, rgba(250, 204, 21, 0.75), var(--accent));
   border-radius: var(--radius-full);
-  transition: width 180ms linear;
+  transform-origin: left center;
+  transition: transform 180ms linear;
 }
 
 .racer-track-fill.done {
-  background: var(--success);
+  background: linear-gradient(90deg, rgba(34, 197, 94, 0.8), var(--success));
+}
+
+.racer-runner-rail {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  transition: transform 180ms linear;
 }
 
 .racer-runner {
@@ -754,22 +786,23 @@ button {
   top: 50%;
   left: 0;
   transform: translate(-50%, -50%);
-  width: 22px;
-  height: 22px;
+  width: 24px;
+  height: 24px;
   border-radius: 50%;
   background: var(--surface-elevated);
   border: 2px solid var(--accent);
+  box-shadow: 0 0 12px rgba(250, 204, 21, 0.3);
   display: grid;
   place-items: center;
-  font-size: 0.68rem;
+  font-size: 0.7rem;
   color: var(--accent);
-  transition: left 180ms linear;
   pointer-events: none;
 }
 
 .racer-runner.done {
   border-color: var(--success);
   color: var(--success);
+  box-shadow: 0 0 12px rgba(34, 197, 94, 0.35);
 }
 
 .racer-metrics {
@@ -834,10 +867,16 @@ button {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 10px 12px;
+  padding: 11px 14px;
   border-radius: var(--radius-sm);
   background: var(--bg);
   border: 1px solid var(--border);
+  transition: border-color var(--transition), background-color var(--transition);
+}
+
+.top-row:hover {
+  border-color: var(--border-strong);
+  background: rgba(255, 255, 255, 0.02);
 }
 
 /* States */
@@ -1077,5 +1116,15 @@ button {
     min-width: 20px;
     height: 36px;
     font-size: 0.7rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
   }
 }
