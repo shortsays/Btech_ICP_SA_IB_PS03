@@ -2,6 +2,7 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import request from 'supertest';
 import { createApp } from '../src/app.js';
+import { signAccessToken } from '../src/middlewares/auth.js';
 import { getUserProfileStats, getUserWeakKeys } from '../src/services/profile.service.js';
 
 function makeModels({ users = [], results = [], keyStats = [] } = {}) {
@@ -131,5 +132,33 @@ describe('Profile service', () => {
     const missing = await request(app).get('/api/v1/users/nobody/stats');
     assert.equal(missing.status, 404);
     assert.equal(missing.body.error.code, 'USER_NOT_FOUND');
+  });
+
+  it('GET /api/v1/users/me/weak-keys requires Racer/Admin auth and rejects Guests', async () => {
+    const models = makeModels({
+      users: [{ _id: 'u1', username: 'Neha', role: 'RACER', isBanned: false }],
+      keyStats: [
+        { userId: 'u1', key: 'p', presses: 10, errors: 4 },
+        { userId: 'u1', key: 'a', presses: 20, errors: 1 },
+      ],
+    });
+    const app = createApp(models);
+
+    const unauth = await request(app).get('/api/v1/users/me/weak-keys');
+    assert.equal(unauth.status, 401);
+
+    const guestToken = signAccessToken({ sub: 'guest_99', username: 'Guest', role: 'GUEST' });
+    const guestRes = await request(app)
+      .get('/api/v1/users/me/weak-keys')
+      .set('Authorization', `Bearer ${guestToken}`);
+    assert.equal(guestRes.status, 403);
+
+    const racerToken = signAccessToken({ sub: 'u1', username: 'Neha', role: 'RACER' });
+    const ok = await request(app)
+      .get('/api/v1/users/me/weak-keys')
+      .set('Authorization', `Bearer ${racerToken}`);
+    assert.equal(ok.status, 200);
+    assert.equal(ok.body.data.items[0].key, 'p');
+    assert.equal(ok.body.data.items[0].errorRate, 40);
   });
 });
