@@ -1,4 +1,6 @@
-const API_BASE = import.meta.env.VITE_API_URL || '';
+const rawApiBase =
+  import.meta.env.VITE_API_URL || import.meta.env.VITE_SERVER_URL || '';
+const API_BASE = rawApiBase.replace(/\/+$/, '');
 
 async function requestJson(path, options = {}) {
   const controller = new AbortController();
