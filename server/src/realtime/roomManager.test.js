@@ -1,7 +1,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
-import { createRoomManager, registerRealtime, SAMPLE_TEXTS } from './index.js';
+import { createRoomManager, registerRealtime, SAMPLE_TEXTS, pickSampleText } from './index.js';
 
 function createMockIo() {
   const io = new EventEmitter();
@@ -154,12 +154,18 @@ describe('Step 1: Quick race rooms (max 8, 10s wait)', () => {
 });
 
 describe('Step 2: 5s countdown, sample texts, and text revealed only at startAt', () => {
-  it('provides 5 non-empty sample texts', () => {
+  it('provides 5 non-empty sample texts and never repeats consecutive pickSampleText calls', () => {
     assert.equal(SAMPLE_TEXTS.length, 5);
     for (const text of SAMPLE_TEXTS) {
       assert.equal(typeof text, 'string');
       assert.ok(text.length > 50);
     }
+
+    const picked = new Set();
+    for (let i = 0; i < 25; i++) {
+      picked.add(pickSampleText());
+    }
+    assert.equal(picked.size, 25);
   });
 
   it('does not include text in room:state and emits race:start only after countdown', async () => {

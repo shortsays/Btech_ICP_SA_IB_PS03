@@ -1,12 +1,16 @@
-import React, { useState } from 'react';
-import { Link, NavLink } from 'react-router-dom';
+import React, { useEffect, useState } from 'react';
+import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext.jsx';
 import { Badge, Button } from './UI.jsx';
 
-export function Navbar({ nickname, connectionStatus }) {
+export function Navbar({ nickname = '', connectionStatus }) {
   const [menuOpen, setMenuOpen] = useState(false);
+  const location = useLocation();
+  const navigate = useNavigate();
   const { user, logout } = useAuth();
-  const profileHandle = user?.role !== 'GUEST' ? user?.username || nickname : nickname;
+
+  const trimmedName = nickname.trim();
+  const profileHandle = user?.role !== 'GUEST' ? user?.username || trimmedName : trimmedName;
 
   const navItems = [
     { to: '/', label: 'Home', end: true },
@@ -17,6 +21,20 @@ export function Navbar({ nickname, connectionStatus }) {
     { to: '/texts/submit', label: 'Submit Text' },
     ...(user?.role === 'ADMIN' || !user ? [{ to: '/admin', label: 'Admin' }] : []),
   ];
+
+  // Close drawer automatically on route change or Escape key.
+  useEffect(() => {
+    setMenuOpen(false);
+  }, [location.pathname]);
+
+  useEffect(() => {
+    if (!menuOpen) return undefined;
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') setMenuOpen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [menuOpen]);
 
   const statusTone =
     connectionStatus === 'connected'
@@ -32,19 +50,21 @@ export function Navbar({ nickname, connectionStatus }) {
         ? 'Connecting'
         : 'Preview Mode';
 
+  const isInRace = location.pathname.startsWith('/race/');
+
   return (
     <nav className="navbar" aria-label="Main navigation">
       <div className="container navbar-inner">
         <Link to="/" className="brand-link" onClick={() => setMenuOpen(false)}>
           <span className="brand-mark">
-            <img src="/logo.svg" alt="TypeRace logo" className="brand-logo" width="32" height="32" />
+            <img src="/logo.svg" alt="TypeRace logo" className="brand-logo" width="34" height="34" />
           </span>
-          <span>
+          <span className="brand-wordmark">
             Type<span className="brand-accent">Race</span>
           </span>
         </Link>
 
-        <div className="nav-links">
+        <div className="nav-links" role="menubar" aria-label="Primary sections">
           {navItems.map((item) => (
             <NavLink
               key={item.to}
@@ -60,26 +80,61 @@ export function Navbar({ nickname, connectionStatus }) {
         <div className="nav-right">
           {user ? (
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <Badge tone={user.role === 'ADMIN' ? 'accent' : 'success'}>
-                {user.username}
-              </Badge>
+              <Link
+                to={profileHandle ? `/u/${encodeURIComponent(profileHandle)}` : '/leaderboard'}
+                className="nav-user-chip"
+                title={`Signed in as ${user.username} (${user.role})`}
+              >
+                <span className="nav-user-avatar" aria-hidden="true">
+                  {user.username.charAt(0).toUpperCase()}
+                </span>
+                <span className="nav-user-name">{user.username}</span>
+              </Link>
               <Button variant="ghost" size="sm" onClick={logout}>
                 Log Out
               </Button>
             </div>
           ) : (
-            <Link to="/login" className="btn btn-secondary btn-sm">
-              Sign In
-            </Link>
+            <>
+              {trimmedName && (
+                <Link
+                  to={`/u/${encodeURIComponent(trimmedName)}`}
+                  className="nav-user-chip"
+                  title={`View profile for ${trimmedName}`}
+                >
+                  <span className="nav-user-avatar" aria-hidden="true">
+                    {trimmedName.charAt(0).toUpperCase()}
+                  </span>
+                  <span className="nav-user-name">{trimmedName}</span>
+                </Link>
+              )}
+              <Link to="/login" className="btn btn-secondary btn-sm">
+                Sign In
+              </Link>
+            </>
           )}
-          <Badge tone={statusTone} dot>
+
+          <Badge tone={statusTone} dot className="nav-status-badge">
             {statusLabel}
           </Badge>
+
+          {!isInRace && (
+            <Button
+              variant="primary"
+              size="sm"
+              className="nav-cta"
+              onClick={() => navigate('/race/quick')}
+            >
+              Quick Race
+            </Button>
+          )}
+
           <button
             type="button"
             className="nav-toggle"
             aria-label="Toggle navigation menu"
             aria-expanded={menuOpen}
+            aria-controls="mobile-nav-drawer"
             onClick={() => setMenuOpen((prev) => !prev)}
           >
             {menuOpen ? '✕' : '☰'}
@@ -87,7 +142,7 @@ export function Navbar({ nickname, connectionStatus }) {
         </div>
       </div>
 
-      <div className={`mobile-drawer ${menuOpen ? 'open' : ''}`}>
+      <div id="mobile-nav-drawer" className={`mobile-drawer ${menuOpen ? 'open' : ''}`}>
         {navItems.map((item) => (
           <NavLink
             key={item.to}
@@ -99,6 +154,28 @@ export function Navbar({ nickname, connectionStatus }) {
             {item.label}
           </NavLink>
         ))}
+        {!user && (
+          <NavLink
+            to="/login"
+            onClick={() => setMenuOpen(false)}
+            className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}
+          >
+            Sign In
+          </NavLink>
+        )}
+        {!isInRace && (
+          <Button
+            variant="primary"
+            size="md"
+            style={{ marginTop: '6px', width: '100%' }}
+            onClick={() => {
+              setMenuOpen(false);
+              navigate('/race/quick');
+            }}
+          >
+            Start Quick Race
+          </Button>
+        )}
       </div>
     </nav>
   );
