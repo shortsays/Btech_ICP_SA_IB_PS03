@@ -11,14 +11,12 @@ import {
 } from '../components/UI.jsx';
 import { DIFFICULTIES, getSampleText, TEXT_MODES } from '../lib/sampleTexts.js';
 import { applyTypingKey, createTypingState, getTypingProgress } from '../lib/typingEngine.js';
-
 const GHOST_OPTIONS = [
   { label: 'Off', wpm: 0 },
   { label: '60 WPM', wpm: 60 },
   { label: '90 WPM', wpm: 90 },
   { label: '120 WPM', wpm: 120 },
 ];
-
 export function PracticePage() {
   const [mode, setMode] = useState('Quotes');
   const [difficulty, setDifficulty] = useState('Medium');
