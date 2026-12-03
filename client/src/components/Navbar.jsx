@@ -1,17 +1,21 @@
 import React, { useState } from 'react';
 import { Link, NavLink } from 'react-router-dom';
-import { Badge } from './UI.jsx';
+import { useAuth } from '../context/AuthContext.jsx';
+import { Badge, Button } from './UI.jsx';
+
 export function Navbar({ nickname, connectionStatus }) {
   const [menuOpen, setMenuOpen] = useState(false);
+  const { user, logout } = useAuth();
+  const profileHandle = user?.role !== 'GUEST' ? user?.username || nickname : nickname;
 
   const navItems = [
     { to: '/', label: 'Home', end: true },
     { to: '/practice', label: 'Practice' },
     { to: '/room/new', label: 'Create Room' },
-    // Leaderboard route/link intentionally omitted until existing leaderboard route is merged.
-    ...(nickname ? [{ to: `/u/${encodeURIComponent(nickname)}`, label: 'Profile' }] : []),
+    { to: '/leaderboard', label: 'Leaderboard' },
+    ...(profileHandle ? [{ to: `/u/${encodeURIComponent(profileHandle)}`, label: 'Profile' }] : []),
     { to: '/texts/submit', label: 'Submit Text' },
-    { to: '/admin', label: 'Admin' },
+    ...(user?.role === 'ADMIN' || !user ? [{ to: '/admin', label: 'Admin' }] : []),
   ];
 
   const statusTone =
@@ -54,6 +58,20 @@ export function Navbar({ nickname, connectionStatus }) {
         </div>
 
         <div className="nav-right">
+          {user ? (
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <Badge tone={user.role === 'ADMIN' ? 'accent' : 'success'}>
+                {user.username}
+              </Badge>
+              <Button variant="ghost" size="sm" onClick={logout}>
+                Log Out
+              </Button>
+            </div>
+          ) : (
+            <Link to="/login" className="btn btn-secondary btn-sm">
+              Sign In
+            </Link>
+          )}
           <Badge tone={statusTone} dot>
             {statusLabel}
           </Badge>

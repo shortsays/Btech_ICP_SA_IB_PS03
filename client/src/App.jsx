@@ -6,9 +6,12 @@ import { getSocket } from './lib/socket.js';
 import { AdminPage } from './pages/AdminPage.jsx';
 import { CreateRoomPage } from './pages/CreateRoomPage.jsx';
 import { HomePage } from './pages/HomePage.jsx';
+import { LeaderboardPage } from './pages/LeaderboardPage.jsx';
+import { LoginPage } from './pages/LoginPage.jsx';
 import { PracticePage } from './pages/PracticePage.jsx';
 import { ProfilePage } from './pages/ProfilePage.jsx';
 import { RacePage } from './pages/RacePage.jsx';
+import { RegisterPage } from './pages/RegisterPage.jsx';
 import { SubmitTextPage } from './pages/SubmitTextPage.jsx';
 
 const NICKNAME_STORAGE_KEY = 'typerace_nickname';
@@ -98,6 +101,21 @@ export function App() {
           <Route
             path="/practice"
             element={<PracticePage nickname={nickname} />}
+          />
+
+          <Route
+            path="/leaderboard"
+            element={<LeaderboardPage />}
+          />
+
+          <Route
+            path="/login"
+            element={<LoginPage />}
+          />
+
+          <Route
+            path="/register"
+            element={<RegisterPage />}
           />
 
           <Route
