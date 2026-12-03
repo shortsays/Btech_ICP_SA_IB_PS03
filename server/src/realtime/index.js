@@ -53,7 +53,19 @@ export function registerRealtime(io, options = {}) {
       socket.join(roomId);
       io.to(roomId).emit('room:state', state);
       if (typeof ack === 'function') {
-        ack({ roomId, racers: state.racers });
+        ack({
+          roomId,
+          racers: state.racers,
+          timeLimitSec: state.timeLimitSec ?? null,
+          finishOnFirst: Boolean(state.finishOnFirst),
+        });
+      }
+    });
+
+    socket.on('room:rename', (payload = {}) => {
+      const res = roomManager.renameRacer(socket.id, payload?.name);
+      if (res.updated) {
+        io.to(res.roomId).emit('room:state', res.state);
       }
     });
 
