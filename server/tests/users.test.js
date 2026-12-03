@@ -1,5 +1,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
+import request from 'supertest';
+import { createApp } from '../src/app.js';
 import { getUserProfileStats, getUserWeakKeys } from '../src/services/profile.service.js';
 
 function makeModels({ users = [], results = [], keyStats = [] } = {}) {
@@ -97,5 +99,37 @@ describe('Profile service', () => {
     assert.equal(weak.items[0].errorRate, 30);
     assert.equal(weak.items[1].key, 'a');
     assert.equal(weak.items[1].errorRate, 4);
+  });
+
+  it('GET /api/v1/users/:username/stats returns profile payload and 404 when missing', async () => {
+    const models = makeModels({
+      users: [{ _id: 'u1', username: 'Neha', role: 'RACER', isBanned: false }],
+      results: [
+        {
+          raceId: 'r1',
+          userId: 'u1',
+          mode: 'QUOTE',
+          netWpm: 72,
+          acc: 96.5,
+          timeMs: 25000,
+          flagged: false,
+          isPractice: false,
+          dnf: false,
+          createdAt: new Date('2026-12-03T10:00:00Z'),
+        },
+      ],
+      keyStats: [{ userId: 'u1', key: 't', presses: 20, errors: 4 }],
+    });
+    const app = createApp(models);
+
+    const ok = await request(app).get('/api/v1/users/Neha/stats');
+    assert.equal(ok.status, 200);
+    assert.equal(ok.body.success, true);
+    assert.equal(ok.body.data.stats.bestWpm, 72);
+    assert.equal(ok.body.data.weakKeys.t, 20);
+
+    const missing = await request(app).get('/api/v1/users/nobody/stats');
+    assert.equal(missing.status, 404);
+    assert.equal(missing.body.error.code, 'USER_NOT_FOUND');
   });
 });
