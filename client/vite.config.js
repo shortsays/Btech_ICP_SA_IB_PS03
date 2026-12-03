@@ -7,5 +7,15 @@ export default defineConfig({
     port: 5173,
     strictPort: true, // the server only allows this origin by default
     fs: { allow: ['..'] }, // lets the client import ../shared
+    proxy: {
+      '/api': {
+        target: 'http://localhost:5000',
+        changeOrigin: true,
+      },
+      '/socket.io': {
+        target: 'http://localhost:5000',
+        ws: true,
+      },
+    },
   },
 });
