@@ -95,6 +95,8 @@ export function createRoomManager(options = {}) {
       status: room.status,
       startAt: room.startAt,
       serverNow: now(),
+      ...(room.timeLimitSec ? { timeLimitSec: room.timeLimitSec } : {}),
+      ...(room.finishOnFirst ? { finishOnFirst: true } : {}),
     };
   }
 
@@ -126,11 +128,19 @@ export function createRoomManager(options = {}) {
     }
   }
 
+  function clearRaceLimitTimer(room) {
+    if (room.raceLimitTimer) {
+      clearTimeout(room.raceLimitTimer);
+      room.raceLimitTimer = null;
+    }
+  }
+
   function clearTimers(room) {
     clearWaitTimer(room);
     clearCountdownTimer(room);
     clearProgressTimer(room);
     clearFinishTimer(room);
+    clearRaceLimitTimer(room);
   }
 
   function flushProgress(room) {
@@ -258,6 +268,15 @@ export function createRoomManager(options = {}) {
     }, progressIntervalMs);
   }
 
+  function scheduleRaceLimitTimer(room) {
+    clearRaceLimitTimer(room);
+    if (!room.timeLimitSec || room.timeLimitSec <= 0) return;
+    room.raceLimitTimer = setTimeout(() => {
+      room.raceLimitTimer = null;
+      void finishRace(room);
+    }, room.timeLimitSec * 1000);
+  }
+
   function scheduleCountdownTimer(room) {
     clearCountdownTimer(room);
     room.countdownTimer = setTimeout(() => {
@@ -277,6 +296,7 @@ export function createRoomManager(options = {}) {
         racer.dirty = false;
       }
       scheduleProgressTimer(room);
+      scheduleRaceLimitTimer(room);
       if (onRaceStart) {
         onRaceStart(room.id, {
           state: formatRoomState(room),
@@ -313,18 +333,14 @@ export function createRoomManager(options = {}) {
     return code;
   }
 
-  function findOrCreateWaitingRoom() {
-    for (const room of rooms.values()) {
-      if (room.type !== 'PRIVATE' && room.status === 'WAITING' && room.racers.length < maxPlayers) {
-        return room;
-      }
-    }
-
-    const room = {
-      id: `room-${nextRoomNumber++}`,
+  function buildRoom(id, overrides = {}) {
+    return {
+      id,
       type: 'QUICK',
       hostId: null,
       maxPlayers,
+      timeLimitSec: null,
+      finishOnFirst: false,
       status: 'WAITING',
       racers: [],
       startAt: null,
@@ -334,7 +350,19 @@ export function createRoomManager(options = {}) {
       countdownTimer: null,
       progressTimer: null,
       finishTimer: null,
+      raceLimitTimer: null,
+      ...overrides,
     };
+  }
+
+  function findOrCreateWaitingRoom() {
+    for (const room of rooms.values()) {
+      if (room.type !== 'PRIVATE' && room.status === 'WAITING' && room.racers.length < maxPlayers) {
+        return room;
+      }
+    }
+
+    const room = buildRoom(`room-${nextRoomNumber++}`);
     rooms.set(room.id, room);
     return room;
   }
@@ -382,6 +410,12 @@ export function createRoomManager(options = {}) {
     return { roomId, state: formatRoomState(room) };
   }
 
+  function sanitizeTimeLimit(rawSeconds) {
+    const num = Number(rawSeconds);
+    if (!Number.isFinite(num) || num <= 0) return null;
+    return Math.min(600, num);
+  }
+
   /**
    * Creates a private room hosted by userId and returns its 6-character code.
    */
@@ -394,21 +428,14 @@ export function createRoomManager(options = {}) {
         : maxPlayers;
 
     const roomId = generateRoomCode();
-    const room = {
-      id: roomId,
+    const room = buildRoom(roomId, {
       type: 'PRIVATE',
       hostId: userId,
       maxPlayers: roomMax,
-      status: 'WAITING',
+      timeLimitSec: sanitizeTimeLimit(optionsInput.timeLimitSec),
+      finishOnFirst: Boolean(optionsInput.finishOnFirst),
       racers: [createRacerRecord(userId, optionsInput.name)],
-      startAt: null,
-      text: null,
-      finishCount: 0,
-      waitTimer: null,
-      countdownTimer: null,
-      progressTimer: null,
-      finishTimer: null,
-    };
+    });
     rooms.set(roomId, room);
     userToRoom.set(userId, roomId);
 
@@ -416,6 +443,29 @@ export function createRoomManager(options = {}) {
       roomId,
       state: formatRoomState(room),
       previousRoom,
+    };
+  }
+
+  /**
+   * Updates a racer's display name while in WAITING or COUNTDOWN.
+   */
+  function renameRacer(userId, name) {
+    const roomId = userToRoom.get(userId);
+    if (!roomId) return { updated: false };
+
+    const room = rooms.get(roomId);
+    if (!room || (room.status !== 'WAITING' && room.status !== 'COUNTDOWN')) {
+      return { updated: false };
+    }
+
+    const racer = room.racers.find((entry) => entry.userId === userId);
+    if (!racer) return { updated: false };
+
+    racer.name = sanitizeName(name);
+    return {
+      updated: true,
+      roomId: room.id,
+      state: formatRoomState(room),
     };
   }
 
@@ -441,21 +491,10 @@ export function createRoomManager(options = {}) {
     const previousRoom = leaveRoom(userId);
 
     if (!room) {
-      room = {
-        id: roomId,
+      room = buildRoom(roomId, {
         type: 'PRIVATE',
         hostId: userId,
-        maxPlayers,
-        status: 'WAITING',
-        racers: [],
-        startAt: null,
-        text: null,
-        finishCount: 0,
-        waitTimer: null,
-        countdownTimer: null,
-        progressTimer: null,
-        finishTimer: null,
-      };
+      });
       rooms.set(roomId, room);
     }
 
@@ -579,7 +618,7 @@ export function createRoomManager(options = {}) {
     racer.dirty = true;
 
     if (racer.done) {
-      if (room.racers.every((entry) => entry.done)) {
+      if (room.finishOnFirst || room.racers.every((entry) => entry.done)) {
         void finishRace(room);
       } else {
         scheduleFinishTimer(room);
@@ -611,6 +650,7 @@ export function createRoomManager(options = {}) {
     createPrivateRoom,
     joinPrivateRoom,
     startPrivateRoom,
+    renameRacer,
     leaveRoom,
     submitKeys,
     getRoomState,

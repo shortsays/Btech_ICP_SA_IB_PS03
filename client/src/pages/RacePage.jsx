@@ -8,6 +8,7 @@ import {
   Card,
   EmptyState,
   ErrorState,
+  Input,
   LoadingState,
   ProgressBar,
   StatsCard,
@@ -24,7 +25,7 @@ function formatDuration(ms) {
   return `${seconds}s`;
 }
 
-export function RacePage({ nickname, connectionStatus }) {
+export function RacePage({ nickname = '', onNicknameChange, connectionStatus }) {
   const { roomId } = useParams();
   const navigate = useNavigate();
 
@@ -35,7 +36,11 @@ export function RacePage({ nickname, connectionStatus }) {
     status: 'waiting',
     startAt: null,
     serverNow: null,
+    timeLimitSec: null,
+    finishOnFirst: false,
   });
+  const [nameInput, setNameInput] = useState(() => nickname || '');
+  const [nameSaved, setNameSaved] = useState(false);
   const [raceText, setRaceText] = useState(PREVIEW_TEXT);
   const [typingState, setTypingState] = useState(() => createTypingState(PREVIEW_TEXT));
   const [progressMap, setProgressMap] = useState({});
@@ -51,6 +56,12 @@ export function RacePage({ nickname, connectionStatus }) {
   const raceStartMsRef = useRef(null);
   const clockOffsetRef = useRef(0);
   const lastKeyTRef = useRef(0);
+  const nicknameRef = useRef(nickname);
+
+  useEffect(() => {
+    nicknameRef.current = nickname;
+    setNameInput(nickname || '');
+  }, [nickname]);
 
   // Wire Socket.IO room/race events without computing authoritative multiplayer WPM on client.
   useEffect(() => {
@@ -59,10 +70,11 @@ export function RacePage({ nickname, connectionStatus }) {
 
     const handleConnect = () => {
       selfIdRef.current = socket.id;
+      const activeName = (nicknameRef.current || '').trim() || 'Guest';
       if (roomId === 'quick') {
-        socket.emit(SOCKET_EVENTS.CLIENT.QUICK_RACE, { name: nickname || 'Guest' });
+        socket.emit(SOCKET_EVENTS.CLIENT.QUICK_RACE, { name: activeName });
       } else {
-        socket.emit(SOCKET_EVENTS.CLIENT.JOIN_ROOM, { roomId, name: nickname || 'Guest' });
+        socket.emit(SOCKET_EVENTS.CLIENT.JOIN_ROOM, { roomId, name: activeName });
       }
     };
 
@@ -79,6 +91,8 @@ export function RacePage({ nickname, connectionStatus }) {
         status: normalizedStatus,
         startAt: payload.startAt ?? null,
         serverNow: payload.serverNow ?? null,
+        timeLimitSec: payload.timeLimitSec ?? null,
+        finishOnFirst: Boolean(payload.finishOnFirst),
       });
 
       if (normalizedStatus === 'waiting') setPhase('waiting');
@@ -145,7 +159,20 @@ export function RacePage({ nickname, connectionStatus }) {
       socket.off(SOCKET_EVENTS.SERVER.RACE_RESULT, handleRaceResult);
       socket.off('connect_error', handleConnectError);
     };
-  }, [roomId, nickname]);
+  }, [roomId]);
+
+  const handleRenameSubmit = (e) => {
+    e.preventDefault();
+    const cleaned = nameInput.trim().slice(0, 24) || 'Guest';
+    setNameInput(cleaned);
+    onNicknameChange?.(cleaned);
+    const socket = getSocket();
+    if (socket.connected) {
+      socket.emit(SOCKET_EVENTS.CLIENT.RENAME_RACER, { name: cleaned });
+    }
+    setNameSaved(true);
+    setTimeout(() => setNameSaved(false), 1500);
+  };
 
   // Synchronized countdown timer using startAt + serverNow offset.
   useEffect(() => {
@@ -421,10 +448,42 @@ export function RacePage({ nickname, connectionStatus }) {
         <>
           {phase === 'waiting' && (
             <Card>
-              <EmptyState
-                title="Waiting for racers & race:start..."
-                description="Once the room fills or the host launches the race, the synchronized countdown will begin automatically."
-              />
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+                <EmptyState
+                  title="Waiting for racers & race:start..."
+                  description={
+                    roomState.timeLimitSec
+                      ? `Time limit: ${roomState.timeLimitSec}s · Race starts when full or launched by host.`
+                      : 'Once the room fills or the host launches the race, the synchronized countdown will begin automatically.'
+                  }
+                />
+                <form
+                  onSubmit={handleRenameSubmit}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'flex-end',
+                    gap: '10px',
+                    flexWrap: 'wrap',
+                    maxWidth: '420px',
+                    margin: '0 auto',
+                    width: '100%',
+                  }}
+                >
+                  <div style={{ flex: '1 1 200px' }}>
+                    <Input
+                      id="race-lobby-name"
+                      label="Your Display Name"
+                      value={nameInput}
+                      maxLength={24}
+                      placeholder="Enter your name"
+                      onChange={(e) => setNameInput(e.target.value)}
+                    />
+                  </div>
+                  <Button type="submit" variant="secondary" size="md">
+                    {nameSaved ? 'Updated ✓' : 'Save Name'}
+                  </Button>
+                </form>
+              </div>
             </Card>
           )}
 
@@ -468,9 +527,19 @@ export function RacePage({ nickname, connectionStatus }) {
               sub="Verified on finish"
             />
             <StatsCard
-              label="Elapsed"
-              value={formatDuration(elapsedMs)}
-              sub={phase === 'running' ? 'Clock running' : 'Standby'}
+              label={roomState.timeLimitSec ? 'Time Left' : 'Elapsed'}
+              value={
+                roomState.timeLimitSec
+                  ? formatDuration(Math.max(0, roomState.timeLimitSec * 1000 - elapsedMs))
+                  : formatDuration(elapsedMs)
+              }
+              sub={
+                roomState.timeLimitSec
+                  ? `Limit: ${roomState.timeLimitSec}s`
+                  : phase === 'running'
+                    ? 'Clock running'
+                    : 'Standby'
+              }
             />
             <div className="stat-card">
               <div className="stat-label">Progress</div>
@@ -512,7 +581,7 @@ export function RacePage({ nickname, connectionStatus }) {
                 Race Complete
               </Badge>
               <h2 className="page-title" style={{ fontSize: '1.6rem' }}>
-                Final Standings
+                Final Standings &amp; Leaderboard
               </h2>
             </div>
             <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>

@@ -569,4 +569,87 @@ describe('Private rooms (room:create, room:join, room:start, room:leave)', () =>
       manager.dispose();
     }
   });
+
+  it('supports room:rename, timeLimitSec auto-finish, and finishOnFirst', async () => {
+    let currentTime = 200_000;
+    const { io, connectSocket, emitted } = createMockIo();
+    const manager = registerRealtime(io, {
+      waitMs: 10_000,
+      countdownMs: 20,
+      timeLimitSec: undefined,
+      now: () => currentTime,
+      pickText: () => 'win',
+    });
+
+    try {
+      const host = connectSocket('h1');
+      const guest = connectSocket('g2');
+
+      let ackData = null;
+      host.emit('room:create', { name: 'Guest', timeLimitSec: 0.05, finishOnFirst: true }, (ack) => {
+        ackData = ack;
+      });
+      assert.equal(ackData.timeLimitSec, 0.05);
+      assert.equal(ackData.finishOnFirst, true);
+
+      // Host renames after creating room
+      host.emit('room:rename', { name: 'Ankit' });
+      assert.equal(
+        emitted.filter((e) => e.event === 'room:state').at(-1).payload.racers[0].name,
+        'Ankit',
+      );
+
+      guest.emit('room:join', { roomId: ackData.roomId, name: 'Rahul' });
+      host.emit('room:start', { roomId: ackData.roomId });
+
+      await new Promise((r) => setTimeout(r, 45));
+      currentTime = 201_000;
+
+      // With finishOnFirst: true, one racer finishing ends the race immediately
+      host.emit('race:keys', {
+        keys: [
+          { k: 'w', t: 200 },
+          { k: 'i', t: 400 },
+          { k: 'n', t: 600 },
+        ],
+      });
+
+      await new Promise((r) => setTimeout(r, 25));
+      const resultEvent = emitted.find((e) => e.event === 'race:result');
+      assert.ok(resultEvent);
+      assert.equal(resultEvent.payload.length, 2);
+      assert.equal(resultEvent.payload[0].name, 'Ankit');
+      assert.equal(resultEvent.payload[0].place, 1);
+      assert.equal(resultEvent.payload[1].place, null);
+    } finally {
+      manager.dispose();
+    }
+  });
+
+  it('ends race when timeLimitSec expires even if nobody finished', async () => {
+    const { io, connectSocket, emitted } = createMockIo();
+    const manager = registerRealtime(io, {
+      waitMs: 10_000,
+      countdownMs: 20,
+      now: () => 250_000,
+      pickText: () => 'timeout test',
+    });
+
+    try {
+      const host = connectSocket('timer-host');
+      let roomId = '';
+      host.emit('room:create', { name: 'Timed', timeLimitSec: 0.04 }, (ack) => {
+        roomId = ack.roomId;
+      });
+      host.emit('room:start', { roomId });
+
+      await new Promise((r) => setTimeout(r, 100));
+      const resultEvent = emitted.find((e) => e.event === 'race:result');
+      assert.ok(resultEvent);
+      assert.equal(resultEvent.payload[0].name, 'Timed');
+      assert.equal(resultEvent.payload[0].place, null);
+    } finally {
+      manager.dispose();
+    }
+  });
 });

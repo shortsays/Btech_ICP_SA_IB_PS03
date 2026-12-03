@@ -32,7 +32,9 @@ export function Navbar({ nickname, connectionStatus }) {
     <nav className="navbar" aria-label="Main navigation">
       <div className="container navbar-inner">
         <Link to="/" className="brand-link" onClick={() => setMenuOpen(false)}>
-          <span className="brand-mark" aria-hidden="true">TR</span>
+          <span className="brand-mark">
+            <img src="/logo.svg" alt="TypeRace logo" className="brand-logo" width="32" height="32" />
+          </span>
           <span>
             Type<span className="brand-accent">Race</span>
           </span>
