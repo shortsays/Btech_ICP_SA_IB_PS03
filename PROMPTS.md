@@ -11,3 +11,4 @@ Produced: pure typing logic, WPM/accuracy scoring, four cheat checks with their 
 | # | Prompt Summary | Output Produced |
 |---|----------------|-----------------|
 | 1 | Scaffold shared SPEC.md, .gitignore, server/package.json, .env.example, and Express/Mongo foundation | Repo scaffolding, ES module config, DB connector, error handler, and health route |
+| 2 | Implement User model (bcrypt), Zod validators, JWT auth/role middleware, rate limiter, and auth routes | `User.js`, `auth.validator.js`, `auth.js`, `rateLimiter.js`, `auth.routes.js`, and 7 passing tests |
