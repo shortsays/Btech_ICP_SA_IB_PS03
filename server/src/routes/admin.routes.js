@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import Text from '../models/Text.js';
 import User from '../models/User.js';
+import Result from '../models/Result.js';
 import { AppError } from '../middlewares/errorHandler.js';
 import { validate } from '../middlewares/validate.js';
 import { createAuthMiddleware, requireRole } from '../middlewares/auth.js';
@@ -25,10 +26,15 @@ function sanitizeUser(doc) {
 /**
  * Builds the admin router (`/api/v1/admin`).
  *
- * @param {{ TextModel?: typeof Text, UserModel?: typeof User }} [options]
+ * @param {{ TextModel?: typeof Text, UserModel?: typeof User, ResultModel?: typeof Result, getRoomStats?: () => object }} [options]
  * @returns {import('express').Router}
  */
-export function createAdminRouter({ TextModel = Text, UserModel = User } = {}) {
+export function createAdminRouter({
+  TextModel = Text,
+  UserModel = User,
+  ResultModel = Result,
+  getRoomStats,
+} = {}) {
   const router = Router();
   const { requireAuth } = createAuthMiddleware({ UserModel });
 
@@ -150,6 +156,61 @@ export function createAdminRouter({ TextModel = Text, UserModel = User } = {}) {
         success: true,
         data: { user: sanitizeUser(updated) },
         message: req.body.isBanned ? 'User banned' : 'User unbanned',
+      });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  router.get('/metrics', async (_req, res, next) => {
+    try {
+      const [usersRaw, textsRaw, resultsRaw] = await Promise.all([
+        UserModel.find({}),
+        TextModel.find({}),
+        ResultModel.find({}),
+      ]);
+
+      const usersList = Array.isArray(usersRaw) ? usersRaw : [];
+      const textsList = Array.isArray(textsRaw) ? textsRaw : [];
+      const resultsList = Array.isArray(resultsRaw) ? resultsRaw : [];
+
+      const textCounts = { active: 0, pending: 0, disabled: 0 };
+      for (const t of textsList) {
+        if (t.status === 'ACTIVE') textCounts.active += 1;
+        else if (t.status === 'PENDING') textCounts.pending += 1;
+        else if (t.status === 'DISABLED') textCounts.disabled += 1;
+      }
+
+      const flaggedRuns = resultsList
+        .filter((r) => Boolean(r.flagged))
+        .slice(0, 20)
+        .map((r) => ({
+          id: String(r._id || r.id || r.raceId),
+          raceId: r.raceId,
+          user: r.name,
+          userId: r.userId,
+          netWpm: r.netWpm,
+          acc: r.acc,
+          reasons: r.reasons || [],
+          createdAt: r.createdAt,
+        }));
+
+      const roomStats =
+        typeof getRoomStats === 'function'
+          ? getRoomStats()
+          : { activeRooms: 0, racersOnline: 0, rooms: [] };
+
+      res.json({
+        success: true,
+        data: {
+          usersCount: usersList.length,
+          bannedUsersCount: usersList.filter((u) => Boolean(u.isBanned)).length,
+          texts: textCounts,
+          resultsCount: resultsList.length,
+          flaggedCount: resultsList.filter((r) => Boolean(r.flagged)).length,
+          flaggedRuns,
+          rooms: roomStats,
+        },
       });
     } catch (err) {
       next(err);

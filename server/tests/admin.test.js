@@ -37,9 +37,47 @@ function createAdminTestModels() {
     },
   ];
 
+  const results = [
+    {
+      _id: 'res-1',
+      raceId: 'race-1',
+      userId: 'racer-1',
+      name: 'Neha',
+      netWpm: 72,
+      acc: 96.5,
+      flagged: false,
+      reasons: [],
+      createdAt: new Date('2026-12-03T09:30:00Z'),
+    },
+    {
+      _id: 'res-2',
+      raceId: 'race-2',
+      userId: 'racer-2',
+      name: 'Arjun',
+      netWpm: 380,
+      acc: 100,
+      flagged: true,
+      reasons: ['SPEED_CEILING', 'LOW_VARIANCE'],
+      createdAt: new Date('2026-12-03T09:45:00Z'),
+    },
+  ];
+
   return {
     users,
     texts,
+    results,
+    getRoomStats: () => ({ activeRooms: 2, racersOnline: 5, rooms: [] }),
+    ResultModel: {
+      find(filter = {}) {
+        const matched = results.filter((r) =>
+          Object.entries(filter).every(([k, v]) => r[k] === v),
+        );
+        return {
+          lean: async () => matched,
+          then: (res, rej) => Promise.resolve(matched).then(res, rej),
+        };
+      },
+    },
     UserModel: {
       async findById(id) {
         return users.find((u) => String(u._id) === String(id)) || null;
@@ -179,5 +217,18 @@ describe('Admin text moderation API', () => {
       );
     assert.equal(bannedCallerRes.status, 403);
     assert.equal(bannedCallerRes.body.error.code, 'ACCOUNT_BANNED');
+  });
+
+  it('returns aggregated DB and live room metrics on GET /api/v1/admin/metrics', async () => {
+    const res = await request(app)
+      .get('/api/v1/admin/metrics')
+      .set('Authorization', `Bearer ${adminToken}`);
+    assert.equal(res.status, 200);
+    assert.equal(res.body.data.usersCount, 3);
+    assert.equal(res.body.data.texts.pending, 1);
+    assert.equal(res.body.data.texts.active, 1);
+    assert.equal(res.body.data.resultsCount, 2);
+    assert.equal(res.body.data.flaggedCount, 1);
+    assert.equal(res.body.data.rooms.racersOnline, 5);
   });
 });
