@@ -51,15 +51,7 @@ export function HomePage({ nickname, onNicknameChange, connectionStatus }) {
     setNameError('');
     setJoining(true);
     onNicknameChange(cleaned);
-
-    const socket = getSocket();
-    if (socket.connected) {
-      socket.emit(SOCKET_EVENTS.CLIENT.QUICK_RACE, { name: cleaned });
-      navigate('/race/quick');
-    } else {
-      // Navigate into race screen cleanly so user can connect or preview UI states.
-      navigate('/race/quick');
-    }
+    navigate('/race/quick');
   };
 
   return (

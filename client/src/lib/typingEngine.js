@@ -30,9 +30,6 @@ export function applyTypingKey(state, key, timestamp = Date.now()) {
     if (state.hasError) {
       return { ...state, hasError: false, wrongChar: null };
     }
-    if (state.cursor > 0) {
-      return { ...state, cursor: state.cursor - 1 };
-    }
     return state;
   }
 
