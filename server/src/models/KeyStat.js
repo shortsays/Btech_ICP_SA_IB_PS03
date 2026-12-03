@@ -25,6 +25,7 @@ const keyStatSchema = new mongoose.Schema(
   },
   {
     versionKey: false,
+    suppressReservedKeysWarning: true,
     toJSON: {
       transform(_doc, ret) {
         ret.id = String(ret._id);
