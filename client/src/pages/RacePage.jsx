@@ -49,6 +49,8 @@ export function RacePage({ nickname, connectionStatus }) {
   const keyBufferRef = useRef([]);
   const selfIdRef = useRef('local-preview');
   const raceStartMsRef = useRef(null);
+  const clockOffsetRef = useRef(0);
+  const lastKeyTRef = useRef(0);
 
   // Wire Socket.IO room/race events without computing authoritative multiplayer WPM on client.
   useEffect(() => {
@@ -67,19 +69,22 @@ export function RacePage({ nickname, connectionStatus }) {
     const handleRoomState = (payload) => {
       if (!payload) return;
       if (typeof payload.serverNow === 'number') {
-        setClockOffsetMs(payload.serverNow - Date.now());
+        const offset = payload.serverNow - Date.now();
+        clockOffsetRef.current = offset;
+        setClockOffsetMs(offset);
       }
+      const normalizedStatus = String(payload.status || 'waiting').toLowerCase();
       setRoomState({
         racers: Array.isArray(payload.racers) ? payload.racers.slice(0, 8) : [],
-        status: payload.status || 'waiting',
+        status: normalizedStatus,
         startAt: payload.startAt ?? null,
         serverNow: payload.serverNow ?? null,
       });
 
-      if (payload.status === 'waiting') setPhase('waiting');
-      if (payload.status === 'countdown') setPhase('countdown');
-      if (payload.status === 'running') setPhase('running');
-      if (payload.status === 'finished') setPhase('finished');
+      if (normalizedStatus === 'waiting') setPhase('waiting');
+      if (normalizedStatus === 'countdown') setPhase('countdown');
+      if (normalizedStatus === 'running') setPhase('running');
+      if (normalizedStatus === 'finished') setPhase('finished');
     };
 
     const handleRaceStart = (payload) => {
@@ -87,27 +92,27 @@ export function RacePage({ nickname, connectionStatus }) {
       const incomingText = payload.text || PREVIEW_TEXT;
       setRaceText(incomingText);
       setTypingState(createTypingState(incomingText));
+      setProgressMap({});
       setResults([]);
+      setElapsedMs(0);
       keyBufferRef.current = [];
+      lastKeyTRef.current = 0;
 
-      const startAt = payload.startAt ?? Date.now() + 3000;
+      const startAt = payload.startAt ?? Date.now();
       raceStartMsRef.current = startAt;
-      setRoomState((prev) => ({ ...prev, startAt, status: 'countdown' }));
-
-      if (startAt > Date.now() + clockOffsetMs) {
-        setPhase('countdown');
-      } else {
-        setPhase('running');
-      }
+      setRoomState((prev) => ({ ...prev, startAt, status: 'running' }));
+      setPhase('running');
     };
 
     const handleRaceProgress = (entries) => {
       if (!Array.isArray(entries)) return;
-      const next = {};
-      for (const item of entries) {
-        next[item.userId] = item;
-      }
-      setProgressMap(next);
+      setProgressMap((prev) => {
+        const next = { ...prev };
+        for (const item of entries) {
+          next[item.userId] = item;
+        }
+        return next;
+      });
     };
 
     const handleRaceResult = (finalResults) => {
@@ -140,7 +145,7 @@ export function RacePage({ nickname, connectionStatus }) {
       socket.off(SOCKET_EVENTS.SERVER.RACE_RESULT, handleRaceResult);
       socket.off('connect_error', handleConnectError);
     };
-  }, [roomId, nickname, clockOffsetMs]);
+  }, [roomId, nickname]);
 
   // Synchronized countdown timer using startAt + serverNow offset.
   useEffect(() => {
@@ -181,7 +186,7 @@ export function RacePage({ nickname, connectionStatus }) {
 
     const interval = setInterval(() => {
       if (keyBufferRef.current.length === 0) return;
-      const batch = keyBufferRef.current.splice(0, keyBufferRef.current.length);
+      const batch = keyBufferRef.current.splice(0, 60);
       if (socket.connected) {
         socket.emit(SOCKET_EVENTS.CLIENT.RACE_KEYS, { keys: batch });
       }
@@ -200,13 +205,32 @@ export function RacePage({ nickname, connectionStatus }) {
 
   const handleKeyStroke = (key) => {
     if (phase !== 'running') return;
-    const now = Date.now();
-    keyBufferRef.current.push({ k: key, t: now });
-    setTypingState((prev) => applyTypingKey(prev, key, now));
+    const alignedNow = Date.now() + clockOffsetRef.current;
+    const rawT = raceStartMsRef.current ? alignedNow - raceStartMsRef.current : 0;
+    const t = Math.max(lastKeyTRef.current, Math.round(rawT), 0);
+    lastKeyTRef.current = t;
+
+    keyBufferRef.current.push({ k: key, t });
+
+    setTypingState((prev) => {
+      const next = applyTypingKey(prev, key, alignedNow);
+      if (next.completed && keyBufferRef.current.length > 0) {
+        const socket = getSocket();
+        if (socket.connected) {
+          socket.emit(SOCKET_EVENTS.CLIENT.RACE_KEYS, {
+            keys: keyBufferRef.current.splice(0, 60),
+          });
+        }
+      }
+      return next;
+    });
   };
 
   const selfProgress = progressMap[selfIdRef.current];
-  const visualProgressPct = selfProgress?.pos ?? getTypingProgress(typingState);
+  const toPercent = (pos) =>
+    raceText.length > 0 ? Math.min(100, Math.round((pos / raceText.length) * 100)) : 0;
+  const visualProgressPct =
+    typeof selfProgress?.pos === 'number' ? toPercent(selfProgress.pos) : getTypingProgress(typingState);
   const serverWpm = selfProgress?.wpm ?? null;
 
   const racersWithProgress = useMemo(() => {
@@ -215,7 +239,7 @@ export function RacePage({ nickname, connectionStatus }) {
       const isSelf = r.userId === selfIdRef.current;
       return {
         ...r,
-        pos: p?.pos ?? (isSelf ? visualProgressPct : 0),
+        pos: typeof p?.pos === 'number' ? toPercent(p.pos) : isSelf ? visualProgressPct : 0,
         wpm: p?.wpm ?? 0,
         done: p?.done ?? false,
       };
@@ -226,7 +250,7 @@ export function RacePage({ nickname, connectionStatus }) {
       ...r,
       place: sorted.findIndex((x) => x.userId === r.userId) + 1,
     }));
-  }, [roomState.racers, progressMap, visualProgressPct]);
+  }, [roomState.racers, progressMap, visualProgressPct, raceText.length]);
 
   const copyRoomCode = () => {
     navigator.clipboard?.writeText(roomId || 'quick');
@@ -329,7 +353,17 @@ export function RacePage({ nickname, connectionStatus }) {
             >
               Status: {phase.toUpperCase()}
             </Badge>
-            <Button variant="ghost" size="sm" onClick={() => navigate('/')}>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => {
+                const socket = getSocket();
+                if (socket.connected) {
+                  socket.emit(SOCKET_EVENTS.CLIENT.LEAVE_ROOM, { roomId });
+                }
+                navigate('/');
+              }}
+            >
               Leave
             </Button>
           </div>
@@ -486,6 +520,9 @@ export function RacePage({ nickname, connectionStatus }) {
               <Button
                 variant="primary"
                 onClick={() => {
+                  setResults([]);
+                  setProgressMap({});
+                  setElapsedMs(0);
                   const socket = getSocket();
                   if (socket.connected) {
                     socket.emit(SOCKET_EVENTS.CLIENT.QUICK_RACE, { name: nickname || 'Guest' });

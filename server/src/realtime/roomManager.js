@@ -301,15 +301,30 @@ export function createRoomManager(options = {}) {
     return true;
   }
 
+  function generateRoomCode() {
+    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    let code = '';
+    do {
+      code = '';
+      for (let i = 0; i < 6; i++) {
+        code += chars[Math.floor(Math.random() * chars.length)];
+      }
+    } while (rooms.has(code));
+    return code;
+  }
+
   function findOrCreateWaitingRoom() {
     for (const room of rooms.values()) {
-      if (room.status === 'WAITING' && room.racers.length < maxPlayers) {
+      if (room.type !== 'PRIVATE' && room.status === 'WAITING' && room.racers.length < maxPlayers) {
         return room;
       }
     }
 
     const room = {
       id: `room-${nextRoomNumber++}`,
+      type: 'QUICK',
+      hostId: null,
+      maxPlayers,
       status: 'WAITING',
       racers: [],
       startAt: null,
@@ -356,11 +371,136 @@ export function createRoomManager(options = {}) {
       return { roomId, state: null };
     }
 
+    if (room.hostId === userId) {
+      room.hostId = room.racers[0].userId;
+    }
+
     if (room.status === 'RUNNING' && room.racers.every((racer) => racer.done)) {
       void finishRace(room);
     }
 
     return { roomId, state: formatRoomState(room) };
+  }
+
+  /**
+   * Creates a private room hosted by userId and returns its 6-character code.
+   */
+  function createPrivateRoom(userId, optionsInput = {}) {
+    const previousRoom = leaveRoom(userId);
+    const requestedMax = Number(optionsInput.maxPlayers);
+    const roomMax =
+      Number.isInteger(requestedMax) && requestedMax >= 2 && requestedMax <= maxPlayers
+        ? requestedMax
+        : maxPlayers;
+
+    const roomId = generateRoomCode();
+    const room = {
+      id: roomId,
+      type: 'PRIVATE',
+      hostId: userId,
+      maxPlayers: roomMax,
+      status: 'WAITING',
+      racers: [createRacerRecord(userId, optionsInput.name)],
+      startAt: null,
+      text: null,
+      finishCount: 0,
+      waitTimer: null,
+      countdownTimer: null,
+      progressTimer: null,
+      finishTimer: null,
+    };
+    rooms.set(roomId, room);
+    userToRoom.set(userId, roomId);
+
+    return {
+      roomId,
+      state: formatRoomState(room),
+      previousRoom,
+    };
+  }
+
+  /**
+   * Joins (or re-syncs if already present) a private room by code.
+   */
+  function joinPrivateRoom(userId, { roomId: rawRoomId, name } = {}) {
+    const roomId = typeof rawRoomId === 'string' ? rawRoomId.trim().toUpperCase() : '';
+    if (!roomId) {
+      return { error: 'INVALID_ROOM_CODE' };
+    }
+
+    let room = rooms.get(roomId);
+    if (room && room.racers.some((r) => r.userId === userId)) {
+      return {
+        roomId: room.id,
+        state: formatRoomState(room),
+        previousRoom: null,
+        alreadyInRoom: true,
+      };
+    }
+
+    const previousRoom = leaveRoom(userId);
+
+    if (!room) {
+      room = {
+        id: roomId,
+        type: 'PRIVATE',
+        hostId: userId,
+        maxPlayers,
+        status: 'WAITING',
+        racers: [],
+        startAt: null,
+        text: null,
+        finishCount: 0,
+        waitTimer: null,
+        countdownTimer: null,
+        progressTimer: null,
+        finishTimer: null,
+      };
+      rooms.set(roomId, room);
+    }
+
+    if (room.status !== 'WAITING') {
+      return { error: 'RACE_ALREADY_STARTED', previousRoom };
+    }
+
+    if (room.racers.length >= (room.maxPlayers ?? maxPlayers)) {
+      return { error: 'ROOM_FULL', previousRoom };
+    }
+
+    room.racers.push(createRacerRecord(userId, name));
+    userToRoom.set(userId, room.id);
+
+    return {
+      roomId: room.id,
+      state: formatRoomState(room),
+      previousRoom,
+    };
+  }
+
+  /**
+   * Starts a private room's countdown when requested by the host (or if unhosted).
+   */
+  function startPrivateRoom(userId, { roomId: rawRoomId } = {}) {
+    const lookupId =
+      typeof rawRoomId === 'string' && rawRoomId.trim()
+        ? rawRoomId.trim().toUpperCase()
+        : userToRoom.get(userId);
+    if (!lookupId) return { started: false, reason: 'ROOM_NOT_FOUND' };
+
+    const room = rooms.get(lookupId);
+    if (!room) return { started: false, reason: 'ROOM_NOT_FOUND' };
+    if (room.hostId && room.hostId !== userId) {
+      return { started: false, reason: 'NOT_HOST' };
+    }
+    if (!transitionToCountdown(room)) {
+      return { started: false, reason: 'INVALID_STATE' };
+    }
+
+    return {
+      started: true,
+      roomId: room.id,
+      state: formatRoomState(room),
+    };
   }
 
   /**
@@ -468,6 +608,9 @@ export function createRoomManager(options = {}) {
 
   return {
     joinQuickRace,
+    createPrivateRoom,
+    joinPrivateRoom,
+    startPrivateRoom,
     leaveRoom,
     submitKeys,
     getRoomState,

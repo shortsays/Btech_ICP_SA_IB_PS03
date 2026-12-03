@@ -1,4 +1,4 @@
-git add client/src/App.jsximport React, { useEffect, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { BrowserRouter, Link, Route, Routes } from 'react-router-dom';
 import { Navbar } from './components/Navbar.jsx';
 import { Card, EmptyState } from './components/UI.jsx';
