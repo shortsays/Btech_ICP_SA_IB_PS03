@@ -6,6 +6,7 @@ import { env } from './config/env.js';
 import healthRoutes from './routes/health.routes.js';
 import { createAuthRouter } from './routes/auth.routes.js';
 import { createLeaderboardRouter } from './routes/leaderboard.routes.js';
+import { createTextsRouter } from './routes/texts.routes.js';
 import { errorHandler, notFoundHandler } from './middlewares/errorHandler.js';
 
 /**
@@ -52,6 +53,13 @@ export function createApp(options = {}) {
       ResultModel: options.ResultModel,
       UserModel: options.UserModel,
       now: options.now,
+    }),
+  );
+  app.use(
+    '/api/v1/texts',
+    createTextsRouter({
+      TextModel: options.TextModel,
+      UserModel: options.UserModel,
     }),
   );
 
