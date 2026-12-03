@@ -1,6 +1,5 @@
 import React, { useState } from 'react';
 import { Badge, Button, Card, EmptyState, PageHeader, StatsCard } from '../components/UI.jsx';
-
 const SECTIONS = [
   { id: 'overview', label: 'Overview' },
   { id: 'rooms', label: 'Live Rooms' },
@@ -8,7 +7,6 @@ const SECTIONS = [
   { id: 'users', label: 'Users' },
   { id: 'texts', label: 'Text Moderation' },
 ];
-
 export function AdminPage() {
   const [activeTab, setActiveTab] = useState('overview');
   const [actionNotice, setActionNotice] = useState('');
