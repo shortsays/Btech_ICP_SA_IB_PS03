@@ -2,6 +2,8 @@
 
 **TypeRace** is a full-stack real-time multiplayer typing arena built with the **MERN stack + Socket.io** (React + Vite, Node.js + Express, Socket.io, MongoDB). Up to **8 racers** compete on the same paragraph in real time while the server validates keystrokes, rebuilds progress using a shared pure typing reducer, computes WPM/accuracy, and runs anti-cheat detection.
 
+> **Full Documentation:** See the [`doc/`](./doc/README.md) folder for detailed guides on [Architecture](./doc/ARCHITECTURE.md), [API & Socket Events](./doc/API_AND_EVENTS.md), [Scoring & Anti-Cheat](./doc/SCORING_AND_ANTICHEAT.md), [Data Model & Security](./doc/DATA_MODEL_AND_SECURITY.md), and [Setup & Testing](./doc/SETUP_AND_TESTING.md).
+
 ---
 
 ## Team & Review Pairing
