@@ -91,6 +91,7 @@ export function ProfilePage() {
   const [state, setState] = useState({
     loading: true,
     connected: false,
+    error: '',
     profile: null,
   });
 
@@ -98,14 +99,19 @@ export function ProfilePage() {
     let active = true;
 
     async function loadProfile() {
-      setState({ loading: true, connected: false, profile: null });
+      setState({ loading: true, connected: false, error: '', profile: null });
       const res = await api.getUserProfile(displayName);
       if (!active) return;
 
       if (res.ok && res.data) {
-        setState({ loading: false, connected: true, profile: res.data });
+        setState({ loading: false, connected: true, error: '', profile: res.data });
       } else {
-        setState({ loading: false, connected: false, profile: null });
+        setState({
+          loading: false,
+          connected: false,
+          error: res.error || 'Profile unavailable',
+          profile: null,
+        });
       }
     }
 
@@ -166,7 +172,7 @@ export function ProfilePage() {
         subtitle="Personal speed profile, accuracy history, and per-key error heatmap."
         right={
           <Badge tone={state.connected ? 'success' : 'neutral'} dot>
-            {state.connected ? 'API Loaded' : 'Awaiting /api/users/:username'}
+            {state.connected ? 'API Loaded' : state.error || 'No Profile Data'}
           </Badge>
         }
       />
