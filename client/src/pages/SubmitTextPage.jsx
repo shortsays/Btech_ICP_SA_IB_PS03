@@ -1,39 +1,71 @@
 import React, { useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { Badge, Button, Card, PageHeader } from '../components/UI.jsx';
+import { useAuth } from '../context/AuthContext.jsx';
 import { api } from '../lib/api.js';
 import { DIFFICULTIES, TEXT_MODES } from '../lib/sampleTexts.js';
-const MIN_CHARS = 40;
-const MAX_CHARS = 500;
+import {
+  TEXT_MAX_CHARS,
+  TEXT_MIN_CHARS,
+  normalizePassageText,
+  submitTextFormSchema,
+} from '../lib/validators.js';
+
+const MODE_MAP = {
+  Quotes: 'QUOTE',
+  Code: 'CODE',
+  Hinglish: 'HINGLISH',
+  Numbers: 'NUMBERS',
+};
+
 export function SubmitTextPage() {
+  const { user } = useAuth();
   const [content, setContent] = useState('');
   const [mode, setMode] = useState('Quotes');
   const [difficulty, setDifficulty] = useState('Medium');
   const [submitting, setSubmitting] = useState(false);
-  const [feedback, setFeedback] = useState(null); // { type: 'success' | 'error', message: string }
+  const [feedback, setFeedback] = useState(null);
 
-  const trimmed = content.trim();
-  const charCount = trimmed.length;
-  const wordCount = trimmed ? trimmed.split(/\s+/).length : 0;
+  const normalized = normalizePassageText(content);
+  const charCount = normalized.length;
+  const wordCount = normalized ? normalized.split(/\s+/).length : 0;
 
   const validationError = useMemo(() => {
-    if (!trimmed) return 'Enter a passage to preview and submit.';
-    if (charCount < MIN_CHARS) return `Passage must be at least ${MIN_CHARS} characters (${MIN_CHARS - charCount} more).`;
-    if (charCount > MAX_CHARS) return `Passage exceeds ${MAX_CHARS} characters by ${charCount - MAX_CHARS}.`;
-    if (/\s{3,}/.test(trimmed)) return 'Avoid excessive consecutive whitespace.';
+    if (!normalized) return 'Enter a passage to preview and submit.';
+    const parsed = submitTextFormSchema.safeParse({
+      body: content,
+      mode: MODE_MAP[mode] || 'QUOTE',
+      difficulty: difficulty.toUpperCase(),
+    });
+    if (!parsed.success) {
+      return parsed.error.issues[0]?.message || 'Invalid passage format.';
+    }
+    if (/\s{3,}/.test(normalized)) {
+      return 'Avoid excessive consecutive whitespace.';
+    }
     return '';
-  }, [trimmed, charCount]);
+  }, [content, normalized, mode, difficulty]);
+
+  const canSubmit = user && (user.role === 'RACER' || user.role === 'ADMIN');
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (validationError) return;
+    if (!canSubmit) {
+      setFeedback({
+        type: 'error',
+        message: 'Please sign in as a registered Racer to submit community passages.',
+      });
+      return;
+    }
 
     setSubmitting(true);
     setFeedback(null);
 
     const res = await api.submitText({
-      text: trimmed,
-      mode,
-      difficulty,
+      body: normalized,
+      mode: MODE_MAP[mode] || 'QUOTE',
+      difficulty: difficulty.toUpperCase(),
     });
 
     setSubmitting(false);
@@ -41,13 +73,13 @@ export function SubmitTextPage() {
     if (res.ok) {
       setFeedback({
         type: 'success',
-        message: 'Text submitted to the moderation queue for review.',
+        message: 'Text submitted to the moderation queue (PENDING) for admin review.',
       });
       setContent('');
     } else {
       setFeedback({
         type: 'error',
-        message: `Submission endpoint (/api/texts) unavailable right now (${res.error}). Form validation & preview are ready.`,
+        message: res.error || 'Could not submit text passage.',
       });
     }
   };
@@ -56,9 +88,24 @@ export function SubmitTextPage() {
     <div className="container" style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
       <PageHeader
         title="Submit Typing Text"
-        subtitle="Contribute clean, race-worthy passages across Quotes, Code, Hinglish, and Numbers."
+        subtitle="Contribute clean, race-worthy passages (80-400 standard keyboard chars) across Quotes, Code, Hinglish, and Numbers."
         right={<Badge tone="accent">Moderation Queue</Badge>}
       />
+
+      {!canSubmit && (
+        <Card>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
+            <span style={{ fontSize: '0.9rem', color: 'var(--text-soft)' }}>
+              {user?.role === 'GUEST'
+                ? 'Guests cannot submit passages. Sign in as a Racer to contribute.'
+                : 'Sign in with a Racer account to submit passages for review.'}
+            </span>
+            <Link to="/login" className="btn btn-primary btn-sm">
+              Sign In
+            </Link>
+          </div>
+        </Card>
+      )}
 
       <div className="grid-2">
         <Card>
@@ -73,21 +120,21 @@ export function SubmitTextPage() {
                   style={{
                     fontSize: '0.78rem',
                     color:
-                      charCount > MAX_CHARS
+                      charCount > TEXT_MAX_CHARS
                         ? 'var(--error)'
-                        : charCount >= MIN_CHARS
+                        : charCount >= TEXT_MIN_CHARS
                           ? 'var(--success)'
                           : 'var(--text-soft)',
                   }}
                 >
-                  {charCount}/{MAX_CHARS} chars · {wordCount} words
+                  {charCount}/{TEXT_MAX_CHARS} chars · {wordCount} words
                 </span>
               </div>
 
               <textarea
                 id="submit-text-area"
                 className="textarea mono"
-                placeholder="Type or paste a clean passage (40–500 characters)..."
+                placeholder={`Type or paste a clean passage (${TEXT_MIN_CHARS}-${TEXT_MAX_CHARS} standard keyboard characters)...`}
                 value={content}
                 onChange={(e) => {
                   setContent(e.target.value);
@@ -182,11 +229,11 @@ export function SubmitTextPage() {
               cursor: 'default',
             }}
           >
-            {trimmed ? (
+            {normalized ? (
               <div className="typing-text" style={{ fontSize: '1.05rem' }}>
-                <span className="char char-correct">{trimmed.slice(0, 12)}</span>
-                <span className="char char-current char-caret">{trimmed.slice(12, 13)}</span>
-                <span className="char char-pending">{trimmed.slice(13)}</span>
+                <span className="char char-correct">{normalized.slice(0, 12)}</span>
+                <span className="char char-current char-caret">{normalized.slice(12, 13)}</span>
+                <span className="char char-pending">{normalized.slice(13)}</span>
               </div>
             ) : (
               <p style={{ margin: 0, color: 'var(--muted)', fontFamily: 'var(--font-mono)' }}>
@@ -197,8 +244,8 @@ export function SubmitTextPage() {
 
           <div style={{ fontSize: '0.84rem', color: 'var(--text-soft)', display: 'flex', flexDirection: 'column', gap: '6px' }}>
             <strong>Submission Guidelines</strong>
-            <span>• Keep punctuation natural and avoid unseen special unicode glyphs.</span>
-            <span>• Code passages should fit cleanly without huge indentation blocks.</span>
+            <span>• Length must be 80-400 characters (NFC normalized).</span>
+            <span>• Standard keyboard characters only; non-keyboard Unicode glyphs are rejected.</span>
             <span>• All community texts go through Admin moderation before entering live rotation.</span>
           </div>
         </Card>
