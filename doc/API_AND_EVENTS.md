@@ -72,21 +72,26 @@ Currently, `userId` equals `socket.id`.
 
 | Event | Payload | Validation & Behavior |
 |---|---|---|
-| `room:quick` | `{ name?: string }` | Sanitizes `name` (trimmed, max 24 chars, fallback `"Racer"`). Leaves any prior room, joins an open `WAITING` room (max 8 players) or creates a new one, starts 10s wait timer (or immediate `COUNTDOWN` at 8 players), broadcasts `room:state`. |
+| `room:quick` | `{ name?: string }` | Sanitizes `name` (trimmed, max 24 chars, fallback `"Racer"`). Leaves any prior room, joins an open `WAITING` quick room (max 8 players) or creates a new one, starts 10s wait timer (or immediate `COUNTDOWN` at 8 players), broadcasts `room:state`. |
+| `room:create` | `{ name?, maxPlayers?, timeLimitSec?, finishOnFirst? }`, `(ack)` | Creates a private 6-character room (`WAITING`) hosted by `socket.id` with optional `timeLimitSec` (`<= 600s`) and `finishOnFirst` flag. Invokes `ack({ roomId, racers, timeLimitSec, finishOnFirst })`. |
+| `room:join` | `{ roomId: string, name?: string }`, `(ack)` | Joins (or re-syncs if already present) a private room by 6-char code and broadcasts/emits `room:state`. |
+| `room:start` | `{ roomId?: string }` | Host starts the 5s countdown on a `WAITING` private room and broadcasts `room:state` (`COUNTDOWN`). |
+| `room:rename` | `{ name: string }` | Updates the racer's display name while the room is `WAITING` or `COUNTDOWN` and broadcasts updated `room:state`. |
+| `room:leave` | — | Leaves the current room, transfers private room host if needed, and broadcasts updated `room:state`. |
 | `race:keys` | `{ keys: Array<{ k: string, t: number }> }` | Accepted only while room is `RUNNING` and racer is not `done`. Validates `1..60` keys per batch, `k` is `"Backspace"` or printable single character, `t >= 0` is finite, monotonic (`t >= lastKeyT`), and `<= elapsedMs + 2000`. Replays keys through `applyKey`. |
-| `disconnect` | — | Removes racer from room, broadcasts updated `room:state` to remaining racers, deletes room & clears timers if empty, or finishes race if all remaining racers are already `done`. |
+| `disconnect` | — | Removes racer from room, transfers host if needed, broadcasts updated `room:state`, deletes room & clears timers if empty, or finishes race if remaining racers are `done`. |
 
 ### Implemented Server → Client Events
 
 | Event | Payload | When Emitted |
 |---|---|---|
-| `room:state` | `{ racers: [{ userId, name }], status: "WAITING"\|"COUNTDOWN"\|"RUNNING"\|"FINISHED", startAt: number\|null, serverNow: number }` | On join, leave, countdown start, race start, and race finish. Never includes paragraph `text`. |
+| `room:state` | `{ racers: [{ userId, name }], status: "WAITING"\|"COUNTDOWN"\|"RUNNING"\|"FINISHED", startAt: number\|null, serverNow: number, timeLimitSec?: number, finishOnFirst?: boolean }` | On join, create, rename, leave, countdown start, race start, and race finish. Never includes paragraph `text`. |
 | `race:start` | `{ text: string, startAt: number }` | Emitted once when the 5s countdown finishes and `status` enters `RUNNING`. |
 | `race:progress` | `Array<{ userId, pos, wpm, done }>` | Broadcast every `100 ms` (`10 Hz`) while `RUNNING` for racers whose state changed since the previous tick. |
-| `race:result` | `Array<{ userId, name, place: number\|null, netWpm, acc, timeMs, flagged, reasons }>` | Emitted when all racers finish or `120 s` after the first finisher. Finishers receive `place` `1..N`; DNF racers receive `place: null`. |
+| `race:result` | `Array<{ userId, name, place: number\|null, netWpm, acc, timeMs, flagged, reasons }>` | Emitted when all racers finish, when 1st finishes (`finishOnFirst: true`), when `timeLimitSec` expires, or `120 s` after the first finisher. Finishers receive `place` `1..N`; DNF racers receive `place: null`. |
 
 ### Planned Socket Events (from `SPEC.md` & Team Brief)
 Defined in `SPEC.md` for future milestones (not yet wired in `server/src/realtime/`):
 - `time:ping` / `time:pong` (`{ t0 }` / `{ t0, serverNow }` for 5-ping median clock sync)
-- `room:join` (`{ code }`), `room:start`, `room:kick`, `room:leave`, `room:rejoin` (`{ roomId }` within `15 s`)
+- `room:kick`, `room:rejoin` (`{ roomId }` within `15 s`)
 - `race:signal` (`{ raceId, type: "paste" | "blur" }`)

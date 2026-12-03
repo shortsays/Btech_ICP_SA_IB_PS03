@@ -26,11 +26,13 @@ Copy the `.env.example` files and fill in your local values (never commit `.env`
 ### Client (`client/.env.example`)
 | Variable | Example | Description |
 |---|---|---|
-| `VITE_SERVER_URL` | `http://localhost:5000` | Backend HTTP + Socket.io URL |
+| `VITE_SERVER_URL` | `http://localhost:5000` | Fallback backend base URL for both REST & Socket.IO |
+| `VITE_API_URL` | `http://localhost:5000` | Override backend REST URL (uses `VITE_SERVER_URL` if unset) |
+| `VITE_SOCKET_URL` | `http://localhost:5000` | Override backend Socket.IO URL (uses `VITE_SERVER_URL` if unset) |
 
 ---
 
-## 3. Install & Run Locally
+## 3. Install, Run & Deploy
 
 ### Backend (`server/`)
 ```bash
@@ -47,6 +49,10 @@ npm install
 cp .env.example .env
 npm run dev     # starts Vite dev server (default http://localhost:5173)
 ```
+
+### Vercel Frontend Deployment (`vercel.json` & `client/vercel.json`)
+- Both root `vercel.json` (builds `client/` into `client/dist`) and `client/vercel.json` (when Root Directory is set to `client`) include SPA `/(.*) -> /index.html` rewrites for React Router.
+- Set `VITE_SERVER_URL` in Vercel **Environment Variables** to your deployed backend URL (e.g. Render), and set `CLIENT_URL` on the backend to your Vercel domain for CORS.
 
 ### Running the 400 WPM Cheat Bot (`loadtest/bot.js`)
 Requires `server/node_modules` (`socket.io-client`) and a running server:
@@ -69,7 +75,7 @@ npm test
 ### Test Suites Included
 | File | Scope | External npm deps required? |
 |---|---|---|
-| `server/src/realtime/roomManager.test.js` | Quick-race rooms, 5s countdown, 60-key batch validation, 10 Hz progress, finish & DNF timeout | No (Node built-in `node:test`) |
+| `server/src/realtime/roomManager.test.js` | Quick & private rooms (`room:create`, `room:join`, `room:start`, `room:rename`, `room:leave`), 5s countdown, non-repeating texts, `timeLimitSec`, `finishOnFirst`, 60-key batch validation, 10 Hz progress, finish & DNF timeout | No (Node built-in `node:test`) |
 | `server/tests/typing.test.js` | `shared/typing.js` `initialState` & `applyKey` | No |
 | `server/tests/scoring.test.js` | `computeResult` WPM, accuracy, edge cases | No |
 | `server/tests/keystats.test.js` | `computeKeyStats` per-key tracking | No |

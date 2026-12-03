@@ -51,15 +51,17 @@ React Client (Vite)
 ### Target Repository Structure
 
 ```text
-├── client/src/
-│   ├── components/
-│   ├── hooks/
-│   ├── pages/
-│   ├── store/
-│   └── socket.js
+├── client/
+│   ├── public/logo.svg     # TypeRace SVG logo & favicon
+│   ├── vercel.json         # SPA rewrite fallback (when root is client/)
+│   └── src/
+│       ├── components/     # Navbar, RacerRow, TypingArea, UI primitives
+│       ├── lib/            # api.js, socket.js, sampleTexts.js, typingEngine.js
+│       ├── pages/          # Home, Practice, CreateRoom, Race, Profile, SubmitText, Admin
+│       └── styles/         # tokens.css & global.css (Dark Arcade-Clean + animations)
 ├── server/
 │   ├── src/
-│   │   ├── realtime/       # M1: room manager, countdown, 10 Hz progress, finish flow
+│   │   ├── realtime/       # M1: room manager, private rooms, countdown, 10 Hz progress, finish flow
 │   │   ├── services/       # M2: scoring & anti-cheat analysis
 │   │   ├── models/         # M2 / M4: Mongoose schemas
 │   │   ├── routes/         # M4: REST endpoints (/api/v1)
@@ -69,6 +71,8 @@ React Client (Vite)
 │   └── tests/
 ├── shared/                 # Pure typing logic & socket event contracts
 ├── loadtest/               # 50-racer load test & 400 WPM cheat demo bot
+├── doc/                    # Full project documentation
+├── vercel.json             # Vercel monorepo Vite build & SPA rewrites
 ├── SPEC.md
 ├── PROMPTS.md
 └── README.md
@@ -114,14 +118,15 @@ React Client (Vite)
 
 | Event | Direction | Payload |
 |---|---|---|
-| `time:ping` / `time:pong` | Both | `{ t0 }` / `{ t0, serverNow }` |
-| `room:quick` / `room:join` | Client → Server | `{ mode }` / `{ code }` (or `{ name }`) |
+| `time:ping` / `time:pong` | Both | `{ t0 }` / `{ t0, serverNow }` (planned 5-ping median sync) |
+| `room:quick` / `room:create` | Client → Server | `{ name }` / `{ title, mode, difficulty, maxPlayers, timeLimitSec, finishOnFirst, name }` |
+| `room:join` / `room:rename` | Client → Server | `{ roomId, name }` / `{ name }` |
 | `room:start` / `room:kick` / `room:leave` | Client → Server | Host controls & leaving |
-| `room:rejoin` | Client → Server | `{ roomId }` (within `15 s`) |
-| `room:state` | Server → Client | `{ racers, status, startAt, ... }` |
-| `race:start` | Server → Client | `{ raceId?, text, startAt }` (revealed only at `startAt`) |
-| `race:keys` | Client → Server | `{ raceId?, seq?, keys: [{ k, t }] }` every `200 ms` (max `60` keys/batch) |
-| `race:signal` | Client → Server | `{ raceId, type: 'paste' \| 'blur' }` |
+| `room:rejoin` | Client → Server | `{ roomId }` (within `15 s`, planned) |
+| `room:state` | Server → Client | `{ racers, status, startAt, serverNow, timeLimitSec?, finishOnFirst? }` |
+| `race:start` | Server → Client | `{ text, startAt }` (revealed only at `startAt`) |
+| `race:keys` | Client → Server | `{ keys: [{ k, t }] }` every `200 ms` (max `60` keys/batch) |
+| `race:signal` | Client → Server | `{ raceId, type: 'paste' \| 'blur' }` (planned) |
 | `race:progress` | Server → Client | `[{ userId, pos, wpm, done }]` at `10 Hz` |
 | `race:result` | Server → Client | `[{ userId, name, place, netWpm, acc, timeMs, flagged, reasons }]` |
 
@@ -173,17 +178,23 @@ A run is flagged on any **Hard flag** or when weighted score `>= 0.8`. Flagged r
 
 ---
 
-## Running Existing Tests
+## Running Tests & Building
 
 From the repository root (`Node.js v20+`, ES Modules):
 
 ```bash
-node --test server/src/realtime/roomManager.test.js server/tests/scoring.test.js server/tests/anticheat.test.js server/tests/typing.test.js
+# Server test suite (68 tests across 11 suites; requires npm install in server/)
+cd server && npm install && node --test tests/*.test.js src/realtime/roomManager.test.js
+
+# Client production build (Vercel-ready)
+npm --prefix client install && npm --prefix client run build
 ```
 
-### Currently Merged Modules (`develop`)
-- **Realtime (`server/src/realtime/`):** Quick-race room manager (max 8, 10s wait), 5s countdown + 5 sample texts, key batch validation (max 60 keys) + `applyKey` replay + 10 Hz `race:progress`, race finish + `computeResult`/`analyse`/`saveResult` integration.
-- **Shared & Services (`shared/typing.js`, `server/src/services/`):** Pure typing state reducer (`initialState`, `applyKey`), server scoring (`computeResult`), anti-cheat (`analyse`), and cheat bot script (`loadtest/bot.js`).
+### Implemented Modules & Highlights
+- **Realtime (`server/src/realtime/`):** Quick-race matchmaking (max 8, 10s wait), private rooms (`room:create`, `room:join`, `room:start`, `room:rename`, `room:leave`), optional `timeLimitSec` and `finishOnFirst` finish rules, 5s countdown + non-repeating text generator, 60-key batch validation + `applyKey` replay + 10 Hz `race:progress`, and `computeResult`/`analyse`/`saveResult` finish flow.
+- **Frontend (`client/`):** Custom SVG logo & favicon, pill navbar with racer chip & responsive drawer, route & micro-interaction animations, Practice Arena with time limits, **New Sentence** non-repeating generator, and ranked Leaderboard.
+- **Shared & Services (`shared/typing.js`, `server/src/services/`):** Pure typing state reducer (`initialState`, `applyKey`), server scoring (`computeResult`), anti-cheat (`analyse`), auth/leaderboard routes, and `400 WPM` bot script (`loadtest/bot.js`).
+- **Deployment (`vercel.json`, `client/vercel.json`):** Configured for Vite SPA deployment on Vercel using `VITE_SERVER_URL` / `VITE_API_URL` / `VITE_SOCKET_URL`.
 
 ---
 
