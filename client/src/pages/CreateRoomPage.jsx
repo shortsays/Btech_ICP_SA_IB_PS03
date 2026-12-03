@@ -4,16 +4,33 @@ import { Badge, Button, Card, Input, PageHeader } from '../components/UI.jsx';
 import { DIFFICULTIES, TEXT_MODES } from '../lib/sampleTexts.js';
 import { getSocket, SOCKET_EVENTS } from '../lib/socket.js';
 
-export function CreateRoomPage({ nickname }) {
+const TIME_LIMIT_OPTIONS = [
+  { label: 'No Limit', value: 0 },
+  { label: '30s', value: 30 },
+  { label: '60s', value: 60 },
+  { label: '90s', value: 90 },
+  { label: '120s', value: 120 },
+];
+
+export function CreateRoomPage({ nickname = '', onNicknameChange }) {
   const navigate = useNavigate();
 
   const [title, setTitle] = useState('Friday Night Sprint');
   const [mode, setMode] = useState('Quotes');
   const [difficulty, setDifficulty] = useState('Medium');
   const [maxPlayers, setMaxPlayers] = useState(4);
+  const [timeLimitSec, setTimeLimitSec] = useState(60);
+  const [finishOnFirst, setFinishOnFirst] = useState(true);
+
+  const [playerName, setPlayerName] = useState(() => nickname || '');
+  const [nameSaved, setNameSaved] = useState(false);
 
   const [lobbyRoom, setLobbyRoom] = useState(null);
   const [copied, setCopied] = useState(false);
+
+  useEffect(() => {
+    setPlayerName(nickname || '');
+  }, [nickname]);
 
   useEffect(() => {
     const socket = getSocket();
@@ -23,6 +40,8 @@ export function CreateRoomPage({ nickname }) {
         if (!prev) return prev;
         return {
           ...prev,
+          timeLimitSec: payload.timeLimitSec ?? prev.timeLimitSec,
+          finishOnFirst: payload.finishOnFirst ?? prev.finishOnFirst,
           participants: payload.racers.map((r, idx) => ({
             userId: r.userId,
             name: r.name,
@@ -40,6 +59,7 @@ export function CreateRoomPage({ nickname }) {
     e.preventDefault();
     const socket = getSocket();
     const roomTitle = title.trim() || 'Private Room';
+    const initialName = (playerName || nickname || '').trim() || 'Host';
 
     if (socket.connected) {
       socket.emit(
@@ -49,7 +69,9 @@ export function CreateRoomPage({ nickname }) {
           mode,
           difficulty,
           maxPlayers,
-          name: nickname || 'Host',
+          timeLimitSec: timeLimitSec > 0 ? timeLimitSec : null,
+          finishOnFirst,
+          name: initialName,
         },
         (ack) => {
           if (ack?.roomId) {
@@ -59,7 +81,9 @@ export function CreateRoomPage({ nickname }) {
               mode,
               difficulty,
               maxPlayers,
-              participants: (ack.racers || [{ userId: socket.id, name: nickname || 'Host' }]).map(
+              timeLimitSec: ack.timeLimitSec ?? (timeLimitSec > 0 ? timeLimitSec : null),
+              finishOnFirst: ack.finishOnFirst ?? finishOnFirst,
+              participants: (ack.racers || [{ userId: socket.id, name: initialName }]).map(
                 (r, idx) => ({ ...r, isHost: idx === 0 })
               ),
             });
@@ -76,8 +100,32 @@ export function CreateRoomPage({ nickname }) {
       mode,
       difficulty,
       maxPlayers,
-      participants: [{ userId: 'host', name: nickname || 'Host', isHost: true }],
+      timeLimitSec: timeLimitSec > 0 ? timeLimitSec : null,
+      finishOnFirst,
+      participants: [{ userId: 'host', name: initialName, isHost: true }],
     });
+  };
+
+  const handleSaveName = (e) => {
+    e.preventDefault();
+    const cleaned = playerName.trim().slice(0, 24) || 'Host';
+    setPlayerName(cleaned);
+    onNicknameChange?.(cleaned);
+
+    const socket = getSocket();
+    if (socket.connected) {
+      socket.emit(SOCKET_EVENTS.CLIENT.RENAME_RACER, { name: cleaned });
+    } else if (lobbyRoom) {
+      setLobbyRoom((prev) => ({
+        ...prev,
+        participants: prev.participants.map((p, idx) =>
+          idx === 0 ? { ...p, name: cleaned } : p
+        ),
+      }));
+    }
+
+    setNameSaved(true);
+    setTimeout(() => setNameSaved(false), 1600);
   };
 
   const inviteUrl = lobbyRoom ? `${window.location.origin}/race/${lobbyRoom.roomId}` : '';
@@ -91,8 +139,15 @@ export function CreateRoomPage({ nickname }) {
 
   const handleStartRace = () => {
     if (!lobbyRoom) return;
+    const cleaned = playerName.trim().slice(0, 24);
+    if (cleaned) {
+      onNicknameChange?.(cleaned);
+    }
     const socket = getSocket();
     if (socket.connected) {
+      if (cleaned) {
+        socket.emit(SOCKET_EVENTS.CLIENT.RENAME_RACER, { name: cleaned });
+      }
       socket.emit(SOCKET_EVENTS.CLIENT.START_ROOM, { roomId: lobbyRoom.roomId });
     }
     navigate(`/race/${lobbyRoom.roomId}`);
@@ -112,7 +167,7 @@ export function CreateRoomPage({ nickname }) {
     <div className="container" style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
       <PageHeader
         title="Private Room Lobby"
-        subtitle="Configure custom match rules, invite friends with a room code, and control launch."
+        subtitle="Configure custom match rules, set a time limit, enter your name after creating, and launch."
         right={<Badge tone="accent">Up to 8 Players</Badge>}
       />
 
@@ -179,6 +234,42 @@ export function CreateRoomPage({ nickname }) {
                 </div>
               </div>
 
+              <div className="field">
+                <span className="field-label">Time Limit</span>
+                <div className="pill-group">
+                  {TIME_LIMIT_OPTIONS.map((opt) => (
+                    <button
+                      type="button"
+                      key={opt.label}
+                      className={`pill-btn mono ${timeLimitSec === opt.value ? 'active' : ''}`}
+                      onClick={() => setTimeLimitSec(opt.value)}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="field">
+                <span className="field-label">Finish Rule</span>
+                <div className="pill-group">
+                  <button
+                    type="button"
+                    className={`pill-btn ${finishOnFirst ? 'active' : ''}`}
+                    onClick={() => setFinishOnFirst(true)}
+                  >
+                    1st Finisher Ends Race
+                  </button>
+                  <button
+                    type="button"
+                    className={`pill-btn ${!finishOnFirst ? 'active' : ''}`}
+                    onClick={() => setFinishOnFirst(false)}
+                  >
+                    Wait For All
+                  </button>
+                </div>
+              </div>
+
               <Button type="submit" variant="primary" size="lg">
                 Create Room
               </Button>
@@ -208,11 +299,19 @@ export function CreateRoomPage({ nickname }) {
                   <span style={{ color: 'var(--text-soft)' }}>Capacity</span>
                   <strong className="mono">{maxPlayers} racers</strong>
                 </div>
+                <div className="top-row">
+                  <span style={{ color: 'var(--text-soft)' }}>Time Limit</span>
+                  <strong className="mono">{timeLimitSec > 0 ? `${timeLimitSec}s` : 'No Limit'}</strong>
+                </div>
+                <div className="top-row">
+                  <span style={{ color: 'var(--text-soft)' }}>Finish Rule</span>
+                  <strong>{finishOnFirst ? '1st Finisher' : 'All Finish'}</strong>
+                </div>
               </div>
             </div>
 
             <p style={{ margin: 0, fontSize: '0.86rem', color: 'var(--text-soft)' }}>
-              Creating the room generates a shareable invite URL and enters the host staging lobby.
+              After creating the room, you can enter your display name, share the invite link, and launch the race.
             </p>
           </Card>
         </div>
@@ -232,6 +331,31 @@ export function CreateRoomPage({ nickname }) {
                 CODE: {lobbyRoom.roomId}
               </Badge>
             </div>
+
+            <form
+              onSubmit={handleSaveName}
+              style={{
+                display: 'flex',
+                alignItems: 'flex-end',
+                gap: '10px',
+                flexWrap: 'wrap',
+                marginBottom: '16px',
+              }}
+            >
+              <div style={{ flex: '1 1 200px' }}>
+                <Input
+                  id="lobby-player-name"
+                  label="Enter Your Name"
+                  value={playerName}
+                  maxLength={24}
+                  placeholder="Enter your display name"
+                  onChange={(e) => setPlayerName(e.target.value)}
+                />
+              </div>
+              <Button type="submit" variant="secondary" size="md">
+                {nameSaved ? 'Saved ✓' : 'Save Name'}
+              </Button>
+            </form>
 
             <div
               style={{
@@ -268,7 +392,9 @@ export function CreateRoomPage({ nickname }) {
               <h2 className="card-title">
                 Participants ({lobbyRoom.participants.length}/{lobbyRoom.maxPlayers})
               </h2>
-              <Badge>{lobbyRoom.mode} · {lobbyRoom.difficulty}</Badge>
+              <Badge>
+                {lobbyRoom.mode} · {lobbyRoom.timeLimitSec ? `${lobbyRoom.timeLimitSec}s` : 'No Limit'}
+              </Badge>
             </div>
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>

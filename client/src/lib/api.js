@@ -31,6 +31,10 @@ async function requestJson(path, options = {}) {
 
 export const api = {
   getTodayTop: () => requestJson('/api/leaderboard/today'),
+  getLeaderboard: ({ period = 'daily', mode = 'all', limit = 10 } = {}) =>
+    requestJson(
+      `/api/v1/leaderboard?period=${encodeURIComponent(period)}&mode=${encodeURIComponent(mode)}&limit=${limit}`
+    ),
   getOnlineCount: () => requestJson('/api/rooms/stats'),
   getUserProfile: (username) => requestJson(`/api/users/${encodeURIComponent(username)}`),
   submitText: (payload) =>
