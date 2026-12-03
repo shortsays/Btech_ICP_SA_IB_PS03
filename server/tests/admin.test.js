@@ -45,13 +45,27 @@ function createAdminTestModels() {
         return users.find((u) => String(u._id) === String(id)) || null;
       },
       find(filter = {}) {
-        const matched = users.filter((u) =>
-          Object.entries(filter).every(([k, v]) => u[k] === v),
-        );
+        const matched = users.filter((u) => {
+          if (filter.$or) {
+            return filter.$or.some((cond) => {
+              const [field, spec] = Object.entries(cond)[0];
+              const re = new RegExp(spec.$regex, spec.$options || '');
+              return re.test(u[field] || '');
+            });
+          }
+          return Object.entries(filter).every(([k, v]) => u[k] === v);
+        });
         return {
+          sort: () => ({ lean: async () => [...matched] }),
           lean: async () => matched,
           then: (res, rej) => Promise.resolve(matched).then(res, rej),
         };
+      },
+      async findByIdAndUpdate(id, update) {
+        const idx = users.findIndex((u) => String(u._id) === String(id));
+        if (idx === -1) return null;
+        users[idx] = { ...users[idx], ...(update.$set || {}) };
+        return users[idx];
       },
     },
     TextModel: {
@@ -134,5 +148,36 @@ describe('Admin text moderation API', () => {
       .set('Authorization', `Bearer ${adminToken}`)
       .send({ status: 'DISABLED' });
     assert.equal(missingRes.status, 404);
+  });
+
+  it('lists users and toggles ban/unban while preventing admin self-ban', async () => {
+    const listRes = await request(app)
+      .get('/api/v1/admin/users?search=arjun')
+      .set('Authorization', `Bearer ${adminToken}`);
+    assert.equal(listRes.status, 200);
+    assert.equal(listRes.body.data.total, 1);
+    assert.equal(listRes.body.data.items[0].username, 'Arjun');
+
+    const selfBan = await request(app)
+      .patch('/api/v1/admin/users/admin-1')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ isBanned: true });
+    assert.equal(selfBan.status, 400);
+
+    const banRes = await request(app)
+      .patch('/api/v1/admin/users/racer-2')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ isBanned: true });
+    assert.equal(banRes.status, 200);
+    assert.equal(banRes.body.data.user.isBanned, true);
+
+    const bannedCallerRes = await request(app)
+      .get('/api/v1/auth/me')
+      .set(
+        'Authorization',
+        `Bearer ${signAccessToken({ sub: 'racer-2', username: 'Arjun', role: 'RACER' })}`,
+      );
+    assert.equal(bannedCallerRes.status, 403);
+    assert.equal(bannedCallerRes.body.error.code, 'ACCOUNT_BANNED');
   });
 });
