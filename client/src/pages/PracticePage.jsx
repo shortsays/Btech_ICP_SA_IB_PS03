@@ -78,8 +78,12 @@ export function PracticePage({ nickname = '' }) {
 
   const isPracticeOver = typingState.completed || timedOut;
 
-  const resetPractice = (nextMode = mode, nextDifficulty = difficulty) => {
-    const nextText = getSampleText(nextMode, nextDifficulty);
+  const resetPractice = (
+    nextMode = mode,
+    nextDifficulty = difficulty,
+    { keepSameText = false } = {}
+  ) => {
+    const nextText = keepSameText ? text : getSampleText(nextMode, nextDifficulty, text);
     setText(nextText);
     setTypingState(createTypingState(nextText));
     setNowMs(Date.now());
@@ -247,9 +251,14 @@ export function PracticePage({ nickname = '' }) {
         title="Practice Arena"
         subtitle="Sharpen rhythm and keystroke accuracy with optional time limits, pace ghosts, and instant leaderboard rankings."
         right={
-          <Button variant="secondary" onClick={() => resetPractice()}>
-            ↻ Restart
-          </Button>
+          <>
+            <Button variant="primary" onClick={() => resetPractice(mode, difficulty, { keepSameText: false })}>
+              ✦ New Sentence
+            </Button>
+            <Button variant="secondary" onClick={() => resetPractice(mode, difficulty, { keepSameText: true })}>
+              ↻ Retry Same
+            </Button>
+          </>
         }
       />
 
@@ -395,9 +404,14 @@ export function PracticePage({ nickname = '' }) {
                   Practice Summary · {mode} ({difficulty})
                 </h2>
               </div>
-              <Button variant="primary" onClick={() => resetPractice()}>
-                Practice Again
-              </Button>
+              <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
+                <Button variant="primary" onClick={() => resetPractice(mode, difficulty, { keepSameText: false })}>
+                  ✦ New Sentence
+                </Button>
+                <Button variant="secondary" onClick={() => resetPractice(mode, difficulty, { keepSameText: true })}>
+                  ↻ Retry Same
+                </Button>
+              </div>
             </div>
 
             <div className="grid-3">
