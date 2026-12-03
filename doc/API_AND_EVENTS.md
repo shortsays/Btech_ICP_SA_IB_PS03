@@ -1,0 +1,92 @@
+# API & Realtime Socket Reference
+
+## 1. REST API (`/api/v1`)
+
+All REST endpoints are mounted under `/api/v1` in `server/src/app.js`.
+
+### Standard Response Envelopes
+
+**Success:**
+```json
+{
+  "success": true,
+  "data": {},
+  "message": "Optional message"
+}
+```
+
+**Error (`server/src/middlewares/errorHandler.js`):**
+```json
+{
+  "success": false,
+  "error": {
+    "code": "ERROR_CODE",
+    "message": "Human-readable error message",
+    "details": [{ "field": "email", "message": "Please provide a valid email address" }]
+  }
+}
+```
+
+---
+
+### Implemented Endpoints
+
+#### Health
+| Method & Path | Access | Description |
+|---|---|---|
+| `GET /api/v1/health` | Public | Returns `{ status: "ok", db: getDbStatus(), timestamp }` |
+
+#### Authentication (`server/src/routes/auth.routes.js`)
+Rate-limited via `createAuthRateLimiter`.
+
+| Method & Path | Access | Request Body (Zod) | Response `200`/`201` Data |
+|---|---|---|---|
+| `POST /api/v1/auth/register` | Public | `{ username (3–24, [a-zA-Z0-9_-]), email, password (6–100) }` | `{ user, accessToken }` (`role: "RACER"`) |
+| `POST /api/v1/auth/login` | Public | `{ email, password }` | `{ user, accessToken }` (rejects banned accounts with `403 ACCOUNT_BANNED`) |
+| `POST /api/v1/auth/guest` | Public | `{ nickname (2–20, [a-zA-Z0-9 _-]) }` | `{ user: { id: "guest_<uuid8>", username, role: "GUEST" }, accessToken }` |
+| `GET /api/v1/auth/me` | Signed in (`Bearer` JWT) | — | `{ user }` |
+
+#### Leaderboard (`server/src/routes/leaderboard.routes.js`)
+| Method & Path | Access | Query Parameters | Notes |
+|---|---|---|---|
+| `GET /api/v1/leaderboard` | Public (`optionalAuth`) | `period=daily\|weekly\|all-time` (default `daily`), `mode=all\|QUOTE\|CODE\|HINGLISH\|NUMBERS` (default `all`), `page>=1` (default `1`), `limit` `1..100` (default `20`) | Excludes flagged, practice, DNF, banned, admin, and users with `< 10` unflagged lifetime races. `daily` resets at `00:00 IST`. Includes `yourRank` when signed in as `RACER`. |
+
+---
+
+### Planned Endpoints (from `SPEC.md` & Team Brief)
+Not yet implemented in `server/src/routes/`:
+- `POST /api/v1/rooms`, `GET /api/v1/rooms/:code`
+- `GET /api/v1/races/:id`, `GET /api/v1/races/:id/replay/:userId`
+- `GET /api/v1/users/:username/stats`, `GET /api/v1/users/me/weak-keys`
+- `GET /api/v1/texts`, `POST /api/v1/texts`
+- `GET/PATCH /api/v1/admin/texts`, `GET/PATCH /api/v1/admin/flags`, `PATCH /api/v1/admin/users/:id`, `GET /api/v1/admin/metrics`
+
+---
+
+## 2. Socket.io Realtime Contract
+
+Implemented in `server/src/realtime/index.js` and `server/src/realtime/roomManager.js`.  
+Currently, `userId` equals `socket.id`.
+
+### Implemented Client → Server Events
+
+| Event | Payload | Validation & Behavior |
+|---|---|---|
+| `room:quick` | `{ name?: string }` | Sanitizes `name` (trimmed, max 24 chars, fallback `"Racer"`). Leaves any prior room, joins an open `WAITING` room (max 8 players) or creates a new one, starts 10s wait timer (or immediate `COUNTDOWN` at 8 players), broadcasts `room:state`. |
+| `race:keys` | `{ keys: Array<{ k: string, t: number }> }` | Accepted only while room is `RUNNING` and racer is not `done`. Validates `1..60` keys per batch, `k` is `"Backspace"` or printable single character, `t >= 0` is finite, monotonic (`t >= lastKeyT`), and `<= elapsedMs + 2000`. Replays keys through `applyKey`. |
+| `disconnect` | — | Removes racer from room, broadcasts updated `room:state` to remaining racers, deletes room & clears timers if empty, or finishes race if all remaining racers are already `done`. |
+
+### Implemented Server → Client Events
+
+| Event | Payload | When Emitted |
+|---|---|---|
+| `room:state` | `{ racers: [{ userId, name }], status: "WAITING"\|"COUNTDOWN"\|"RUNNING"\|"FINISHED", startAt: number\|null, serverNow: number }` | On join, leave, countdown start, race start, and race finish. Never includes paragraph `text`. |
+| `race:start` | `{ text: string, startAt: number }` | Emitted once when the 5s countdown finishes and `status` enters `RUNNING`. |
+| `race:progress` | `Array<{ userId, pos, wpm, done }>` | Broadcast every `100 ms` (`10 Hz`) while `RUNNING` for racers whose state changed since the previous tick. |
+| `race:result` | `Array<{ userId, name, place: number\|null, netWpm, acc, timeMs, flagged, reasons }>` | Emitted when all racers finish or `120 s` after the first finisher. Finishers receive `place` `1..N`; DNF racers receive `place: null`. |
+
+### Planned Socket Events (from `SPEC.md` & Team Brief)
+Defined in `SPEC.md` for future milestones (not yet wired in `server/src/realtime/`):
+- `time:ping` / `time:pong` (`{ t0 }` / `{ t0, serverNow }` for 5-ping median clock sync)
+- `room:join` (`{ code }`), `room:start`, `room:kick`, `room:leave`, `room:rejoin` (`{ roomId }` within `15 s`)
+- `race:signal` (`{ raceId, type: "paste" | "blur" }`)
