@@ -32,13 +32,18 @@ export function RacerRow({ racer, isSelf = false, place }) {
 
       <div className="racer-track-wrap">
         <div className="racer-track">
-          <div className={`racer-track-fill ${isDone ? 'done' : ''}`} style={{ width: `${pct}%` }} />
           <div
-            className={`racer-runner ${isDone ? 'done' : ''}`}
-            style={{ left: `${pct}%` }}
+            className={`racer-track-fill ${isDone ? 'done' : ''}`}
+            style={{ transform: `scaleX(${pct / 100})` }}
+          />
+          <div
+            className="racer-runner-rail"
+            style={{ transform: `translateX(${pct}%)` }}
             aria-hidden="true"
           >
-            {isDone ? '✓' : '▶'}
+            <div className={`racer-runner ${isDone ? 'done' : ''}`}>
+              {isDone ? '✓' : '▶'}
+            </div>
           </div>
         </div>
       </div>

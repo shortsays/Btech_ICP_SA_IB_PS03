@@ -20,11 +20,15 @@ export function HomePage({ nickname, onNicknameChange, connectionStatus }) {
     let active = true;
 
     async function loadSummary() {
-      const [topRes, statsRes] = await Promise.all([api.getTodayTop(), api.getOnlineCount()]);
+      const [topRes, statsRes] = await Promise.all([
+        api.getLeaderboard({ period: 'daily', mode: 'all', limit: 5 }),
+        api.getOnlineCount(),
+      ]);
       if (!active) return;
 
-      if (topRes.ok && Array.isArray(topRes.data)) {
-        setTopState({ loading: false, items: topRes.data.slice(0, 5), isBackendConnected: true });
+      const items = topRes.data?.data?.items || topRes.data?.items;
+      if (topRes.ok && Array.isArray(items)) {
+        setTopState({ loading: false, items: items.slice(0, 5), isBackendConnected: true });
       } else {
         setTopState({ loading: false, items: [], isBackendConnected: false });
       }
@@ -139,7 +143,7 @@ export function HomePage({ nickname, onNicknameChange, connectionStatus }) {
                       </span>
                     </div>
                     <div className="mono" style={{ fontSize: '0.9rem', fontWeight: 700, color: 'var(--accent)' }}>
-                      {entry.netWpm ?? entry.wpm} WPM
+                      {entry.bestNetWpm ?? entry.netWpm ?? entry.wpm} WPM
                     </div>
                   </div>
                 ))}
@@ -147,7 +151,7 @@ export function HomePage({ nickname, onNicknameChange, connectionStatus }) {
             ) : (
               <EmptyState
                 title="No verified runs yet today"
-                description="Connect the leaderboard endpoint (/api/leaderboard/today) or finish a verified race to appear here."
+                description="Complete 10+ unflagged races or warm up in Practice to appear on Today's Top."
                 action={
                   <Link to="/practice" className="btn btn-secondary btn-sm">
                     Warm Up in Practice
@@ -176,8 +180,8 @@ export function HomePage({ nickname, onNicknameChange, connectionStatus }) {
         </Card>
       </section>
 
-      <section className="grid-3">
-        <Card>
+      <section className="grid-3 feature-grid">
+        <Card className="feature-card">
           <Badge tone="accent" style={{ marginBottom: '10px' }}>01 · Synchronized</Badge>
           <h3 style={{ margin: '0 0 6px', fontSize: '1.05rem' }}>Server-Clock Countdown</h3>
           <p style={{ margin: 0, color: 'var(--text-soft)', fontSize: '0.9rem' }}>
@@ -185,14 +189,14 @@ export function HomePage({ nickname, onNicknameChange, connectionStatus }) {
             <code className="mono">serverNow</code> so everyone launches on the exact same millisecond.
           </p>
         </Card>
-        <Card>
+        <Card className="feature-card">
           <Badge tone="info" style={{ marginBottom: '10px' }}>02 · Fair Play</Badge>
           <h3 style={{ margin: '0 0 6px', fontSize: '1.05rem' }}>Server-Calculated WPM</h3>
           <p style={{ margin: 0, color: 'var(--text-soft)', fontSize: '0.9rem' }}>
             Clients stream batched keystrokes every 200ms while the server validates accuracy, net WPM, and anti-cheat flags.
           </p>
         </Card>
-        <Card>
+        <Card className="feature-card">
           <Badge tone="success" style={{ marginBottom: '10px' }}>03 · Multi-Mode</Badge>
           <h3 style={{ margin: '0 0 6px', fontSize: '1.05rem' }}>Quotes, Code, Hinglish &amp; Numbers</h3>
           <p style={{ margin: 0, color: 'var(--text-soft)', fontSize: '0.9rem' }}>

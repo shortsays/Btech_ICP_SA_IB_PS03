@@ -1,6 +1,8 @@
 import { io } from 'socket.io-client';
 
-const SOCKET_URL = import.meta.env.VITE_SOCKET_URL || '';
+const rawSocketUrl =
+  import.meta.env.VITE_SOCKET_URL || import.meta.env.VITE_SERVER_URL || '';
+const SOCKET_URL = rawSocketUrl.replace(/\/+$/, '');
 
 let socketInstance = null;
 
