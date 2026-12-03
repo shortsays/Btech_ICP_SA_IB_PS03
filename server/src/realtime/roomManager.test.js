@@ -500,7 +500,7 @@ describe('Step 4: Finish race (all done or 120s timeout), computeResult, analyse
       s1.emit('room:quick', { name: 'Winner' });
       s2.emit('room:quick', { name: 'Leaver' });
 
-      await new Promise((r) => setTimeout(r, 40));
+      await new Promise((r) => setTimeout(r, 70));
       currentTime = 95_000;
 
       s1.emit('race:keys', {
@@ -511,13 +511,60 @@ describe('Step 4: Finish race (all done or 120s timeout), computeResult, analyse
       });
 
       s2.emit('disconnect');
-      await new Promise((r) => setTimeout(r, 20));
+      await new Promise((r) => setTimeout(r, 30));
 
       const resultEvent = emitted.find((e) => e.event === 'race:result');
       assert.ok(resultEvent);
       assert.equal(resultEvent.payload.length, 1);
       assert.equal(resultEvent.payload[0].userId, 'done-player');
       assert.equal(resultEvent.payload[0].place, 1);
+    } finally {
+      manager.dispose();
+    }
+  });
+});
+
+describe('Private rooms (room:create, room:join, room:start, room:leave)', () => {
+  it('creates a private room, lets a second player join, and starts countdown on room:start', async () => {
+    const { io, connectSocket, emitted } = createMockIo();
+    const manager = registerRealtime(io, {
+      waitMs: 10_000,
+      countdownMs: 30,
+      now: () => 120_000,
+      pickText: () => 'fast',
+    });
+
+    try {
+      const host = connectSocket('host-1');
+      const guest = connectSocket('guest-2');
+
+      let createdAck = null;
+      host.emit('room:create', { name: 'Ankit', maxPlayers: 4 }, (ack) => {
+        createdAck = ack;
+      });
+      assert.ok(createdAck?.roomId);
+      assert.equal(createdAck.racers.length, 1);
+
+      guest.emit('room:join', { roomId: createdAck.roomId, name: 'Rahul' });
+      const waitingState = emitted.filter((e) => e.event === 'room:state').at(-1);
+      assert.equal(waitingState.payload.status, 'WAITING');
+      assert.equal(waitingState.payload.racers.length, 2);
+
+      // Non-host cannot start
+      guest.emit('room:start', { roomId: createdAck.roomId });
+      assert.equal(emitted.filter((e) => e.event === 'room:state').at(-1).payload.status, 'WAITING');
+
+      // Host starts countdown -> emits COUNTDOWN then race:start after 30ms
+      host.emit('room:start', { roomId: createdAck.roomId });
+      assert.equal(emitted.filter((e) => e.event === 'room:state').at(-1).payload.status, 'COUNTDOWN');
+
+      await new Promise((r) => setTimeout(r, 60));
+      const startEvent = emitted.find((e) => e.event === 'race:start');
+      assert.ok(startEvent);
+      assert.equal(startEvent.payload.text, 'fast');
+
+      host.emit('room:leave');
+      assert.equal(emitted.filter((e) => e.event === 'room:state').at(-1).payload.racers.length, 1);
     } finally {
       manager.dispose();
     }

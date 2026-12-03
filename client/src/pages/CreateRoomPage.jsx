@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Badge, Button, Card, Input, PageHeader } from '../components/UI.jsx';
 import { DIFFICULTIES, TEXT_MODES } from '../lib/sampleTexts.js';
@@ -15,16 +15,37 @@ export function CreateRoomPage({ nickname }) {
   const [lobbyRoom, setLobbyRoom] = useState(null);
   const [copied, setCopied] = useState(false);
 
+  useEffect(() => {
+    const socket = getSocket();
+    const handleRoomState = (payload) => {
+      if (!payload || !Array.isArray(payload.racers)) return;
+      setLobbyRoom((prev) => {
+        if (!prev) return prev;
+        return {
+          ...prev,
+          participants: payload.racers.map((r, idx) => ({
+            userId: r.userId,
+            name: r.name,
+            isHost: idx === 0,
+          })),
+        };
+      });
+    };
+
+    socket.on(SOCKET_EVENTS.SERVER.ROOM_STATE, handleRoomState);
+    return () => socket.off(SOCKET_EVENTS.SERVER.ROOM_STATE, handleRoomState);
+  }, []);
+
   const handleCreate = (e) => {
     e.preventDefault();
     const socket = getSocket();
-    const generatedCode = Math.random().toString(36).slice(2, 8).toUpperCase();
+    const roomTitle = title.trim() || 'Private Room';
 
     if (socket.connected) {
       socket.emit(
         SOCKET_EVENTS.CLIENT.CREATE_ROOM,
         {
-          title: title.trim() || 'Private Room',
+          title: roomTitle,
           mode,
           difficulty,
           maxPlayers,
@@ -34,25 +55,28 @@ export function CreateRoomPage({ nickname }) {
           if (ack?.roomId) {
             setLobbyRoom({
               roomId: ack.roomId,
-              title: title.trim() || 'Private Room',
+              title: roomTitle,
               mode,
               difficulty,
               maxPlayers,
-              participants: ack.racers || [{ userId: socket.id, name: nickname || 'Host', isHost: true }],
+              participants: (ack.racers || [{ userId: socket.id, name: nickname || 'Host' }]).map(
+                (r, idx) => ({ ...r, isHost: idx === 0 })
+              ),
             });
           }
         }
       );
+      return;
     }
 
-    // Immediate lobby preview state (overwritten by ack if server responds).
+    const generatedCode = Math.random().toString(36).slice(2, 8).toUpperCase();
     setLobbyRoom({
       roomId: generatedCode,
-      title: title.trim() || 'Private Room',
+      title: roomTitle,
       mode,
       difficulty,
       maxPlayers,
-      participants: [{ userId: socket.id || 'host', name: nickname || 'Host', isHost: true }],
+      participants: [{ userId: 'host', name: nickname || 'Host', isHost: true }],
     });
   };
 
