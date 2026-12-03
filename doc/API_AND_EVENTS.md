@@ -51,15 +51,38 @@ Rate-limited via `createAuthRateLimiter`.
 |---|---|---|---|
 | `GET /api/v1/leaderboard` | Public (`optionalAuth`) | `period=daily\|weekly\|all-time` (default `daily`), `mode=all\|QUOTE\|CODE\|HINGLISH\|NUMBERS` (default `all`), `page>=1` (default `1`), `limit` `1..100` (default `20`) | Excludes flagged, practice, DNF, banned, admin, and users with `< 10` unflagged lifetime races. `daily` resets at `00:00 IST`. Includes `yourRank` when signed in as `RACER`. |
 
+#### Texts (`server/src/routes/texts.routes.js`)
+| Method & Path | Access | Payload / Query | Notes |
+|---|---|---|---|
+| `GET /api/v1/texts` | Public / Signed in | `?mode=&difficulty=&search=&page=&limit=` | Lists `ACTIVE` passages with pagination. |
+| `POST /api/v1/texts` | `RACER`, `ADMIN` | `{ body (80-400 NFC standard keyboard chars), mode, difficulty, source? }` | Creates a `PENDING` passage for admin review. |
+
+#### Users & Profile (`server/src/routes/users.routes.js`)
+| Method & Path | Access | Description |
+|---|---|---|
+| `GET /api/v1/users/:username/stats` | Public | Returns KPIs (`avgWpm`, `bestWpm`, `avgAccuracy`, `racesCompleted`), chronological `wpmTrend`/`accTrend`, `weakKeys` error rates, and `recentRaces`. |
+| `GET /api/v1/users/me/weak-keys` | `RACER`, `ADMIN` | Returns per-key `presses`, `errors`, and `errorRate` sorted weakest first. |
+
+#### Admin (`server/src/routes/admin.routes.js`)
+| Method & Path | Access | Description |
+|---|---|---|
+| `GET /api/v1/admin/texts` | `ADMIN` | Lists passages filterable by `status=PENDING\|ACTIVE\|DISABLED\|all`. |
+| `PATCH /api/v1/admin/texts/:id` | `ADMIN` | Approves (`ACTIVE`), disables (`DISABLED`), or edits a text passage. |
+| `GET /api/v1/admin/users` | `ADMIN` | Lists users with `?search=&page=&limit=`. |
+| `PATCH /api/v1/admin/users/:id` | `ADMIN` | Bans or unbans a user (`{ isBanned: boolean }`). |
+| `GET /api/v1/admin/metrics` | `ADMIN` | Returns user, text, result, flagged run counts, and live room summary. |
+
+### Seed Demo Credentials (`cd server && npm run seed`)
+- **Admin:** `admin@demo.com` / `Admin@123`
+- **Racer:** `neha@demo.com` / `Racer@123`
+
 ---
 
-### Planned Endpoints (from `SPEC.md` & Team Brief)
+### Planned Endpoints (Remaining Non-M4 Milestones)
 Not yet implemented in `server/src/routes/`:
 - `POST /api/v1/rooms`, `GET /api/v1/rooms/:code`
 - `GET /api/v1/races/:id`, `GET /api/v1/races/:id/replay/:userId`
-- `GET /api/v1/users/:username/stats`, `GET /api/v1/users/me/weak-keys`
-- `GET /api/v1/texts`, `POST /api/v1/texts`
-- `GET/PATCH /api/v1/admin/texts`, `GET/PATCH /api/v1/admin/flags`, `PATCH /api/v1/admin/users/:id`, `GET /api/v1/admin/metrics`
+- `GET/PATCH /api/v1/admin/flags`
 
 ---
 
