@@ -230,6 +230,7 @@ export function CreateRoomPage({ nickname }) {
                 {copied ? 'Copied!' : 'Copy Invite'}
               </Button>
             </div>
+
             <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
               <Button variant="primary" size="lg" onClick={handleStartRace}>
                 Start Race
@@ -239,6 +240,7 @@ export function CreateRoomPage({ nickname }) {
               </Button>
             </div>
           </Card>
+
           <Card>
             <div className="card-header">
               <h2 className="card-title">

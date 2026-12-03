@@ -1,5 +1,6 @@
 export const TEXT_MODES = ['Quotes', 'Code', 'Hinglish', 'Numbers'];
 export const DIFFICULTIES = ['Easy', 'Medium', 'Hard'];
+
 export const SAMPLE_TEXTS = {
   Quotes: {
     Easy: 'Speed comes from rhythm, not panic. Keep your eyes two words ahead and let your fingers stay relaxed.',

@@ -190,6 +190,7 @@ export function RacePage({ nickname, connectionStatus }) {
     return () => clearInterval(interval);
   }, [phase]);
 
+  // Next race countdown when finished.
   useEffect(() => {
     if (phase !== 'finished') return;
     const timer = setInterval(() => {
@@ -234,6 +235,7 @@ export function RacePage({ nickname, connectionStatus }) {
     setTimeout(() => setCopiedCode(false), 1500);
   };
 
+  // UI preview helper ONLY when socket is offline so all states can be verified without fake backend logic.
   const previewStateSwitch = (targetPhase) => {
     setErrorMsg('');
     if (targetPhase === 'countdown') {

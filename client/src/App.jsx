@@ -1,4 +1,4 @@
-git add client/src/App.jsximport React, { useEffect, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { BrowserRouter, Link, Route, Routes } from 'react-router-dom';
 import { Navbar } from './components/Navbar.jsx';
 import { Card, EmptyState } from './components/UI.jsx';
@@ -21,8 +21,7 @@ export function App() {
       return '';
     }
   });
-
-  const [connectionStatus, setConnectionStatus] = useState('offline');
+  const [connectionStatus, setConnectionStatus] = useState('offline'); // offline | connecting | connected
 
   const handleNicknameChange = (next) => {
     setNickname(next);
@@ -44,6 +43,7 @@ export function App() {
     socket.on('disconnect', onDisconnect);
     socket.on('connect_error', onConnectError);
 
+    // Attempt one clean handshake; if server is absent, fall back gracefully to offline/preview.
     setConnectionStatus('connecting');
     socket.connect();
 
@@ -56,10 +56,7 @@ export function App() {
 
   return (
     <BrowserRouter>
-      <Navbar
-        nickname={nickname.trim()}
-        connectionStatus={connectionStatus}
-      />
+      <Navbar nickname={nickname.trim()} connectionStatus={connectionStatus} />
 
       <main className="app-main">
         <Routes>
@@ -73,42 +70,15 @@ export function App() {
               />
             }
           />
-
           <Route
             path="/race/:roomId"
-            element={
-              <RacePage
-                nickname={nickname}
-                connectionStatus={connectionStatus}
-              />
-            }
+            element={<RacePage nickname={nickname} connectionStatus={connectionStatus} />}
           />
-
-          <Route
-            path="/room/new"
-            element={<CreateRoomPage nickname={nickname} />}
-          />
-
-          <Route
-            path="/practice"
-            element={<PracticePage />}
-          />
-
-          <Route
-            path="/u/:username"
-            element={<ProfilePage />}
-          />
-
-          <Route
-            path="/texts/submit"
-            element={<SubmitTextPage />}
-          />
-
-          <Route
-            path="/admin"
-            element={<AdminPage />}
-          />
-
+          <Route path="/room/new" element={<CreateRoomPage nickname={nickname} />} />
+          <Route path="/practice" element={<PracticePage />} />
+          <Route path="/u/:username" element={<ProfilePage />} />
+          <Route path="/texts/submit" element={<SubmitTextPage />} />
+          <Route path="/admin" element={<AdminPage />} />
           <Route
             path="*"
             element={
@@ -118,10 +88,7 @@ export function App() {
                     title="Route not found"
                     description="The arena page you requested does not exist."
                     action={
-                      <Link
-                        to="/"
-                        className="btn btn-primary btn-sm"
-                      >
+                      <Link to="/" className="btn btn-primary btn-sm">
                         Back to Home
                       </Link>
                     }
@@ -136,16 +103,9 @@ export function App() {
       <footer className="footer">
         <div className="container footer-inner">
           <span>
-            <strong style={{ color: 'var(--text)' }}>
-              TypeRace
-            </strong>{' '}
-            · Competitive Multiplayer Typing Arena
+            <strong style={{ color: 'var(--text)' }}>TypeRace</strong> · Competitive Multiplayer Typing Arena
           </span>
-
-          <span>
-            Server-verified Net WPM · 200ms keystroke batching · Built for
-            360px+ · Ready to Race
-          </span>
+          <span>Server-verified Net WPM · 200ms keystroke batching · Built for 360px+</span>
         </div>
       </footer>
     </BrowserRouter>
