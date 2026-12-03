@@ -1,7 +1,6 @@
 import React, { useState } from 'react';
 import { Link, NavLink } from 'react-router-dom';
 import { Badge } from './UI.jsx';
-
 export function Navbar({ nickname, connectionStatus }) {
   const [menuOpen, setMenuOpen] = useState(false);
 

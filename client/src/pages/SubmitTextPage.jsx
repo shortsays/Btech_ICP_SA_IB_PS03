@@ -2,10 +2,8 @@ import React, { useMemo, useState } from 'react';
 import { Badge, Button, Card, PageHeader } from '../components/UI.jsx';
 import { api } from '../lib/api.js';
 import { DIFFICULTIES, TEXT_MODES } from '../lib/sampleTexts.js';
-
 const MIN_CHARS = 40;
 const MAX_CHARS = 500;
-
 export function SubmitTextPage() {
   const [content, setContent] = useState('');
   const [mode, setMode] = useState('Quotes');
