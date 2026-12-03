@@ -4,6 +4,8 @@
 
 **Current state:** one playable Quick Race page, plus auth and leaderboard REST endpoints that the UI does not use yet. **Race results are not saved to the database.** See [Known Limitations](#known-limitations).
 
+> **Full Documentation:** See the [`doc/`](./doc/README.md) folder for detailed guides on [Architecture](./doc/ARCHITECTURE.md), [API & Socket Events](./doc/API_AND_EVENTS.md), [Scoring & Anti-Cheat](./doc/SCORING_AND_ANTICHEAT.md), [Data Model & Security](./doc/DATA_MODEL_AND_SECURITY.md), and [Setup & Testing](./doc/SETUP_AND_TESTING.md).
+
 ---
 
 ## Team & Review Pairing
