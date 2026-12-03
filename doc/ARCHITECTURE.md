@@ -44,7 +44,6 @@
 │   ├── .env.example
 │   ├── index.html              # Includes /logo.svg favicon
 │   ├── package.json
-│   ├── vercel.json             # SPA rewrites when Root Directory is client/
 │   ├── vite.config.js
 │   ├── public/
 │   │   └── logo.svg            # Dark arcade TypeRace SVG logo
@@ -97,7 +96,6 @@
 │   └── bot.js                  # 400 WPM Socket.io cheat bot
 ├── doc/                        # Project documentation (this folder)
 ├── docs/SCORING.md             # Scoring & anti-cheat technical note
-├── vercel.json                 # Root Vercel Vite build & SPA rewrites
 ├── SPEC.md                     # Shared engineering spec
 ├── PROMPTS.md                  # AI prompt log
 └── README.md
@@ -135,7 +133,7 @@ FINISHED ◄──(all racers done OR 120s after first finisher OR remaining don
 | Shared typing reducer (`initialState`, `applyKey`) | **Implemented** | `shared/typing.js` used by server; `typingEngine.js` synced on client |
 | Scoring (`computeResult`) & Anti-cheat (`analyse`) | **Implemented** | `server/src/services/scoring.js`, `anticheat.js` |
 | Auth (`/api/v1/auth/*`), Health, Leaderboard | **Implemented** | `server/src/routes/`, `User`, `Result`, `results.js` |
-| Full Frontend UI (Home, Practice + Leaderboard, CreateRoom, Race, Logo, Animations) | **Implemented** | `client/src/` + `vercel.json` SPA deployment config |
+| Full Frontend UI (Home, Practice + Leaderboard, CreateRoom, Race, Logo, Animations) | **Implemented** | `client/src/` |
 | `saveResult` wired into `registerRealtime` | **Pending integration** | `server/src/index.js` currently calls `registerRealtime(io)` without passing `saveResult` |
 | `room:rejoin` & `time:ping`/`time:pong` 5-ping clock sync | **Planned (PDF)** | Defined in `SPEC.md` / PDF; not yet wired in `roomManager.js` |
 | `race:signal` (`paste`/`blur`) & `seqGap` forwarding | **Pending integration** | Supported in `anticheat.js`; not yet forwarded by `RacePage.jsx` / `roomManager.js` |

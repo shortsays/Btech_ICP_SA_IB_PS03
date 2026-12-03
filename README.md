@@ -53,7 +53,6 @@ React Client (Vite)
 ```text
 ├── client/
 │   ├── public/logo.svg     # TypeRace SVG logo & favicon
-│   ├── vercel.json         # SPA rewrite fallback (when root is client/)
 │   └── src/
 │       ├── components/     # Navbar, RacerRow, TypingArea, UI primitives
 │       ├── lib/            # api.js, socket.js, sampleTexts.js, typingEngine.js
@@ -72,7 +71,6 @@ React Client (Vite)
 ├── shared/                 # Pure typing logic & socket event contracts
 ├── loadtest/               # 50-racer load test & 400 WPM cheat demo bot
 ├── doc/                    # Full project documentation
-├── vercel.json             # Vercel monorepo Vite build & SPA rewrites
 ├── SPEC.md
 ├── PROMPTS.md
 └── README.md
@@ -186,7 +184,7 @@ From the repository root (`Node.js v20+`, ES Modules):
 # Server test suite (68 tests across 11 suites; requires npm install in server/)
 cd server && npm install && node --test tests/*.test.js src/realtime/roomManager.test.js
 
-# Client production build (Vercel-ready)
+# Client production build
 npm --prefix client install && npm --prefix client run build
 ```
 
@@ -194,7 +192,6 @@ npm --prefix client install && npm --prefix client run build
 - **Realtime (`server/src/realtime/`):** Quick-race matchmaking (max 8, 10s wait), private rooms (`room:create`, `room:join`, `room:start`, `room:rename`, `room:leave`), optional `timeLimitSec` and `finishOnFirst` finish rules, 5s countdown + non-repeating text generator, 60-key batch validation + `applyKey` replay + 10 Hz `race:progress`, and `computeResult`/`analyse`/`saveResult` finish flow.
 - **Frontend (`client/`):** Custom SVG logo & favicon, pill navbar with racer chip & responsive drawer, route & micro-interaction animations, Practice Arena with time limits, **New Sentence** non-repeating generator, and ranked Leaderboard.
 - **Shared & Services (`shared/typing.js`, `server/src/services/`):** Pure typing state reducer (`initialState`, `applyKey`), server scoring (`computeResult`), anti-cheat (`analyse`), auth/leaderboard routes, and `400 WPM` bot script (`loadtest/bot.js`).
-- **Deployment (`vercel.json`, `client/vercel.json`):** Configured for Vite SPA deployment on Vercel using `VITE_SERVER_URL` / `VITE_API_URL` / `VITE_SOCKET_URL`.
 
 ---
 

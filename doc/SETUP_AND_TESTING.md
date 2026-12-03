@@ -32,7 +32,7 @@ Copy the `.env.example` files and fill in your local values (never commit `.env`
 
 ---
 
-## 3. Install, Run & Deploy
+## 3. Install & Run Locally
 
 ### Backend (`server/`)
 ```bash
@@ -49,10 +49,6 @@ npm install
 cp .env.example .env
 npm run dev     # starts Vite dev server (default http://localhost:5173)
 ```
-
-### Vercel Frontend Deployment (`vercel.json` & `client/vercel.json`)
-- Both root `vercel.json` (builds `client/` into `client/dist`) and `client/vercel.json` (when Root Directory is set to `client`) include SPA `/(.*) -> /index.html` rewrites for React Router.
-- Set `VITE_SERVER_URL` in Vercel **Environment Variables** to your deployed backend URL (e.g. Render), and set `CLIENT_URL` on the backend to your Vercel domain for CORS.
 
 ### Running the 400 WPM Cheat Bot (`loadtest/bot.js`)
 Requires `server/node_modules` (`socket.io-client`) and a running server:
