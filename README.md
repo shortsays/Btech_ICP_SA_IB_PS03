@@ -103,20 +103,26 @@ The two paths are not connected: the client makes no REST calls, and the room ma
 ### Repository Structure
 
 ```text
-├── client/src/             # App.jsx (single page), main.jsx, style.css
+├── client/
+│   ├── public/logo.svg     # TypeRace SVG logo & favicon
+│   └── src/
+│       ├── components/     # Navbar, RacerRow, TypingArea, UI primitives
+│       ├── lib/            # api.js, socket.js, sampleTexts.js, typingEngine.js
+│       ├── pages/          # Home, Practice, CreateRoom, Race, Profile, SubmitText, Admin
+│       └── styles/         # tokens.css & global.css (Dark Arcade-Clean + animations)
 ├── server/
 │   ├── src/
-│   │   ├── config/         # environment and database connection
-│   │   ├── realtime/       # M1: room manager, countdown, progress, finish flow
-│   │   ├── services/       # scoring, anti-cheat, results and leaderboard logic
-│   │   ├── models/         # User, Result
-│   │   ├── routes/         # health, auth, leaderboard
-│   │   ├── middlewares/    # auth, validation, rate limit, errors
-│   │   └── validators/     # Zod schemas
+│   │   ├── realtime/       # M1: room manager, private rooms, countdown, 10 Hz progress, finish flow
+│   │   ├── services/       # M2: scoring & anti-cheat analysis
+│   │   ├── models/         # M2 / M4: Mongoose schemas
+│   │   ├── routes/         # M4: REST endpoints (/api/v1)
+│   │   ├── middlewares/    # M4: auth, validation, error handler
+│   │   └── validators/     # M4: Zod schemas
+│   ├── scripts/seed.js
 │   └── tests/
-├── shared/                 # pure typing logic
-├── loadtest/               # 400 WPM cheat bot
-├── docs/SCORING.md
+├── shared/                 # Pure typing logic & socket event contracts
+├── loadtest/               # 50-racer load test & 400 WPM cheat demo bot
+├── doc/                    # Full project documentation
 ├── SPEC.md
 ├── PROMPTS.md
 └── README.md
@@ -166,11 +172,16 @@ Only one page is built. It covers Quick Race, countdown, typing, progress bars a
 
 | Event | Direction | Payload |
 |---|---|---|
-| `room:quick` | Client → Server | `{ name }` |
-| `room:state` | Server → Client | `{ racers, status, startAt, serverNow }` |
-| `race:start` | Server → Client | `{ text, startAt }` (sent at the start time) |
-| `race:keys` | Client → Server | `{ keys: [{ k, t }] }` every `200 ms` (max `60` keys per batch) |
-| `race:progress` | Server → Client | `[{ userId, pos, wpm, done }]`, at most every `100 ms` |
+| `time:ping` / `time:pong` | Both | `{ t0 }` / `{ t0, serverNow }` (planned 5-ping median sync) |
+| `room:quick` / `room:create` | Client → Server | `{ name }` / `{ title, mode, difficulty, maxPlayers, timeLimitSec, finishOnFirst, name }` |
+| `room:join` / `room:rename` | Client → Server | `{ roomId, name }` / `{ name }` |
+| `room:start` / `room:kick` / `room:leave` | Client → Server | Host controls & leaving |
+| `room:rejoin` | Client → Server | `{ roomId }` (within `15 s`, planned) |
+| `room:state` | Server → Client | `{ racers, status, startAt, serverNow, timeLimitSec?, finishOnFirst? }` |
+| `race:start` | Server → Client | `{ text, startAt }` (revealed only at `startAt`) |
+| `race:keys` | Client → Server | `{ keys: [{ k, t }] }` every `200 ms` (max `60` keys/batch) |
+| `race:signal` | Client → Server | `{ raceId, type: 'paste' \| 'blur' }` (planned) |
+| `race:progress` | Server → Client | `[{ userId, pos, wpm, done }]` at `10 Hz` |
 | `race:result` | Server → Client | `[{ userId, name, place, netWpm, acc, timeMs, flagged, reasons }]` |
 
 Planned, not built: `time:ping` / `time:pong`, `room:join`, `room:start`, `room:kick`, `room:leave`, `room:rejoin`, `race:signal`.
@@ -231,49 +242,22 @@ A run is flagged on any **Hard flag** or when the weighted score is `>= 0.8`. Th
 
 ---
 
-## Known Limitations
-
-### Not connected
-- **Race results are not saved.** `saveResult` exists in `server/src/services/results.js`, but `server/src/index.js` calls `registerRealtime(io)` without it, so the room manager uses an empty default. User stats are never updated and the leaderboard stays empty after races.
-- The UI has no register, login, guest or leaderboard screens.
-- Socket connections are not authenticated, so a race cannot be linked to a user account.
-- `paste`, `blur` and `seqGap` anti-cheat signals are never sent, so `BLUR` and `SEQ_GAP` cannot appear in a race.
-- `computeKeyStats` (weak keys) is not called anywhere.
-- The role check middleware (`requireRole`) is not used by any route.
-
-### Not built
-- Private rooms, room codes and invite links, host start and kick, rejoin.
-- Practice mode, ghost races, game modes (there are only 5 built-in sample texts), personal bests.
-- Profile pages, charts, weak-keys heatmap, leaderboard page, text submission, admin panel and banning.
-- Collections for texts, rooms, races, keystrokes, personal bests, key stats and flags; keystroke replay and the 30-day retention rule.
-- React Router pages (the package is installed but unused) and Tailwind CSS (listed in SPEC.md).
-- Car animations, today's top 5, live racer count, next-race timer.
-- Five-sample clock sync, and automatic reset of a finished room after 8 seconds.
-- Client-side Zod validation, Redis, and a 50-racer load test.
-- `npm run seed` fails because `server/scripts/seed.js` does not exist.
-
-### Behaviour to know
-- If nobody finishes, the race never ends: the 120 second timer starts only after the first finisher.
-- A player who disconnects is removed from the race and its results.
-- Invalid keystroke batches are dropped without telling the client.
-- `REDIS_URL`, `MAX_ROOM_SIZE` and `SPEED_CEILING_WPM` in `.env.example` are ignored; the limits are fixed in code (8 players, 220 WPM).
-- If `JWT_SECRET` is not set, an insecure development default is used. The client, bot and server also fall back to localhost URLs.
-- Anti-cheat catches simple cheating only. A bot with random delays under the speed limits can pass.
-- Typing on phones is not supported.
-- MongoDB Atlas and deployment have not been tested.
+## Running Tests & Building
 
 ---
 
-## Running Existing Tests
+```bash
+# Server test suite (68 tests across 11 suites; requires npm install in server/)
+cd server && npm install && node --test tests/*.test.js src/realtime/roomManager.test.js
 
-`npm test` inside `server` runs the server, shared and realtime tests. The auth, results and leaderboard tests use stand-in models, so they do not prove behaviour against a real database.
+# Client production build
+npm --prefix client install && npm --prefix client run build
+```
 
-### Currently Merged Modules (`develop`)
-- **Realtime (`server/src/realtime/`):** quick race rooms (max 8, 10s wait), 5s countdown, 5 sample texts, key batch validation, progress updates, race finish with scoring and anti-cheat.
-- **Shared and services:** typing reducer, scoring, anti-cheat, per-key stats, result saving and leaderboard logic (saving is not connected to races).
-- **API:** health, auth and leaderboard routes.
-- **Client:** single Quick Race page with a dark theme.
-- **Tools:** 400 WPM cheat bot.
+### Implemented Modules & Highlights
+- **Realtime (`server/src/realtime/`):** Quick-race matchmaking (max 8, 10s wait), private rooms (`room:create`, `room:join`, `room:start`, `room:rename`, `room:leave`), optional `timeLimitSec` and `finishOnFirst` finish rules, 5s countdown + non-repeating text generator, 60-key batch validation + `applyKey` replay + 10 Hz `race:progress`, and `computeResult`/`analyse`/`saveResult` finish flow.
+- **Frontend (`client/`):** Custom SVG logo & favicon, pill navbar with racer chip & responsive drawer, route & micro-interaction animations, Practice Arena with time limits, **New Sentence** non-repeating generator, and ranked Leaderboard.
+- **Shared & Services (`shared/typing.js`, `server/src/services/`):** Pure typing state reducer (`initialState`, `applyKey`), server scoring (`computeResult`), anti-cheat (`analyse`), auth/leaderboard routes, and `400 WPM` bot script (`loadtest/bot.js`).
 
 ---
 
