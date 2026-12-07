@@ -203,11 +203,16 @@ export function AdminPage() {
         <Card>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
             <span style={{ fontSize: '0.9rem', color: 'var(--text-soft)' }}>
-              Sign in with an <strong style={{ color: 'var(--text)' }}>ADMIN</strong> account to manage live texts, users, and server metrics.
+              Sign in or register an <strong style={{ color: 'var(--text)' }}>ADMIN</strong> account to manage live texts, users, and server metrics.
             </span>
-            <Link to="/login" className="btn btn-primary btn-sm">
-              Admin Sign In
-            </Link>
+            <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+              <Link to="/admin/login" className="btn btn-primary btn-sm">
+                Admin Sign In
+              </Link>
+              <Link to="/admin/signup" className="btn btn-secondary btn-sm">
+                Admin Sign Up
+              </Link>
+            </div>
           </div>
         </Card>
       )}

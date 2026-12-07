@@ -89,6 +89,21 @@ export function Navbar({ nickname = '', connectionStatus }) {
                   {user.username.charAt(0).toUpperCase()}
                 </span>
                 <span className="nav-user-name">{user.username}</span>
+                {user.role === 'ADMIN' && (
+                  <span
+                    style={{
+                      fontSize: '0.66rem',
+                      fontWeight: 700,
+                      letterSpacing: '0.04em',
+                      color: 'var(--accent)',
+                      padding: '1px 5px',
+                      borderRadius: 'var(--radius-full)',
+                      background: 'var(--accent-dim)',
+                    }}
+                  >
+                    ADMIN
+                  </span>
+                )}
               </Link>
               <Button variant="ghost" size="sm" onClick={logout}>
                 Log Out
@@ -110,6 +125,9 @@ export function Navbar({ nickname = '', connectionStatus }) {
               )}
               <Link to="/login" className="btn btn-secondary btn-sm">
                 Sign In
+              </Link>
+              <Link to="/register" className="btn btn-ghost btn-sm nav-signup-btn">
+                Sign Up
               </Link>
             </>
           )}
@@ -155,13 +173,29 @@ export function Navbar({ nickname = '', connectionStatus }) {
           </NavLink>
         ))}
         {!user && (
-          <NavLink
-            to="/login"
-            onClick={() => setMenuOpen(false)}
-            className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}
-          >
-            Sign In
-          </NavLink>
+          <>
+            <NavLink
+              to="/login"
+              onClick={() => setMenuOpen(false)}
+              className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}
+            >
+              Sign In
+            </NavLink>
+            <NavLink
+              to="/register"
+              onClick={() => setMenuOpen(false)}
+              className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}
+            >
+              Sign Up
+            </NavLink>
+            <NavLink
+              to="/admin/login"
+              onClick={() => setMenuOpen(false)}
+              className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}
+            >
+              Admin Sign In
+            </NavLink>
+          </>
         )}
         {!isInRace && (
           <Button

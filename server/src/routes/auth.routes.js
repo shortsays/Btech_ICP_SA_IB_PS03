@@ -17,13 +17,24 @@ function sanitizeUser(user) {
   return { ...rest, id: String(rest.id || _id) };
 }
 
+function isValidInviteCode(provided, expected) {
+  if (!provided || !expected) return false;
+  const a = Buffer.from(String(provided), 'utf8');
+  const b = Buffer.from(String(expected), 'utf8');
+  return a.length === b.length && crypto.timingSafeEqual(a, b);
+}
+
 /**
  * Builds the authentication router (`/api/v1/auth`).
  *
- * @param {{ UserModel?: typeof User, rateLimitOptions?: object }} [options]
+ * @param {{ UserModel?: typeof User, rateLimitOptions?: object, adminInviteCode?: string }} [options]
  * @returns {import('express').Router}
  */
-export function createAuthRouter({ UserModel = User, rateLimitOptions } = {}) {
+export function createAuthRouter({
+  UserModel = User,
+  rateLimitOptions,
+  adminInviteCode = env.adminInviteCode,
+} = {}) {
   const router = Router();
   const { requireAuth } = createAuthMiddleware({ UserModel });
   const authLimiter = createAuthRateLimiter(rateLimitOptions);
@@ -34,7 +45,13 @@ export function createAuthRouter({ UserModel = User, rateLimitOptions } = {}) {
     validate(registerSchema),
     async (req, res, next) => {
       try {
-        const { username, email, password } = req.body;
+        const { username, email, password, role, adminCode } = req.body;
+        const targetRole = role === 'ADMIN' ? 'ADMIN' : 'RACER';
+
+        if (targetRole === 'ADMIN' && !isValidInviteCode(adminCode, adminInviteCode)) {
+          throw new AppError(403, 'INVALID_ADMIN_CODE', 'Invalid admin invite code');
+        }
+
         const existing = await UserModel.findOne({ $or: [{ email }, { username }] });
         if (existing) {
           const field = existing.email === email ? 'Email' : 'Username';
@@ -46,7 +63,7 @@ export function createAuthRouter({ UserModel = User, rateLimitOptions } = {}) {
           username,
           email,
           passwordHash,
-          role: 'RACER',
+          role: targetRole,
         });
 
         const publicUser = sanitizeUser(created);
@@ -73,7 +90,7 @@ export function createAuthRouter({ UserModel = User, rateLimitOptions } = {}) {
     validate(loginSchema),
     async (req, res, next) => {
       try {
-        const { email, password } = req.body;
+        const { email, password, portal } = req.body;
         const query = UserModel.findOne({ email });
         const user =
           typeof query?.select === 'function' ? await query.select('+passwordHash') : await query;
@@ -83,6 +100,13 @@ export function createAuthRouter({ UserModel = User, rateLimitOptions } = {}) {
         }
         if (user.isBanned) {
           throw new AppError(403, 'ACCOUNT_BANNED', 'Your account has been banned');
+        }
+        if (portal === 'ADMIN' && user.role !== 'ADMIN') {
+          throw new AppError(
+            403,
+            'ADMIN_ROLE_REQUIRED',
+            'This account does not have Admin privileges. Use User Login instead.',
+          );
         }
 
         const publicUser = sanitizeUser(user);

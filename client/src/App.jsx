@@ -82,6 +82,21 @@ function AppShell({ nickname, onNicknameChange, connectionStatus }) {
             />
 
             <Route
+              path="/signup"
+              element={<RegisterPage />}
+            />
+
+            <Route
+              path="/admin/login"
+              element={<LoginPage initialMode="admin" />}
+            />
+
+            <Route
+              path="/admin/signup"
+              element={<RegisterPage initialRole="ADMIN" />}
+            />
+
+            <Route
               path="/u/:username"
               element={<ProfilePage />}
             />

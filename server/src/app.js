@@ -47,6 +47,7 @@ export function createApp(options = {}) {
     createAuthRouter({
       UserModel: options.UserModel,
       rateLimitOptions: options.authRateLimitOptions,
+      adminInviteCode: options.adminInviteCode,
     }),
   );
   app.use(

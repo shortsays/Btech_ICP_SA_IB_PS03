@@ -38,7 +38,19 @@ export function Badge({ children, tone = 'neutral', dot = false, className = '' 
   );
 }
 
-export function Input({ label, id, hint, error, className = '', ...props }) {
+export function Input({
+  label,
+  id,
+  hint,
+  error,
+  rightSlot = null,
+  className = '',
+  ...props
+}) {
+  const errorId = error && id ? `${id}-error` : undefined;
+  const hintId = !error && hint && id ? `${id}-hint` : undefined;
+  const describedBy = errorId || hintId;
+
   return (
     <div className={`field ${className}`.trim()}>
       {label && (
@@ -46,11 +58,34 @@ export function Input({ label, id, hint, error, className = '', ...props }) {
           {label}
         </label>
       )}
-      <input id={id} className="input" {...props} />
+      {rightSlot ? (
+        <div className="input-wrap">
+          <input
+            id={id}
+            className="input input-with-action"
+            aria-invalid={error ? 'true' : undefined}
+            aria-describedby={describedBy}
+            {...props}
+          />
+          <div className="input-action">{rightSlot}</div>
+        </div>
+      ) : (
+        <input
+          id={id}
+          className="input"
+          aria-invalid={error ? 'true' : undefined}
+          aria-describedby={describedBy}
+          {...props}
+        />
+      )}
       {error ? (
-        <span style={{ color: 'var(--error)', fontSize: '0.8rem' }}>{error}</span>
+        <span id={errorId} style={{ color: 'var(--error)', fontSize: '0.8rem' }}>
+          {error}
+        </span>
       ) : hint ? (
-        <span style={{ color: 'var(--text-soft)', fontSize: '0.8rem' }}>{hint}</span>
+        <span id={hintId} style={{ color: 'var(--text-soft)', fontSize: '0.8rem' }}>
+          {hint}
+        </span>
       ) : null}
     </div>
   );
