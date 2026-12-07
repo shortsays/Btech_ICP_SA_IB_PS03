@@ -222,4 +222,79 @@ describe('Auth API: register, login, guest, me, and rate limiting', () => {
     assert.equal(third.body.success, false);
     assert.equal(third.body.error.code, 'TOO_MANY_REQUESTS');
   });
+
+  it('registers an ADMIN with valid invite code and rejects missing/wrong codes', async () => {
+    const adminApp = createApp({
+      UserModel,
+      authRateLimitOptions: { windowMs: 60_000, max: 20 },
+      adminInviteCode: 'SECRET-ADMIN-KEY',
+    });
+
+    const missingCode = await request(adminApp).post('/api/v1/auth/register').send({
+      username: 'ModOne',
+      email: 'mod1@test.com',
+      password: 'Password123',
+      role: 'ADMIN',
+    });
+    assert.equal(missingCode.status, 400);
+    assert.equal(missingCode.body.error.code, 'VALIDATION_ERROR');
+
+    const wrongCode = await request(adminApp).post('/api/v1/auth/register').send({
+      username: 'ModOne',
+      email: 'mod1@test.com',
+      password: 'Password123',
+      role: 'ADMIN',
+      adminCode: 'WRONG-CODE',
+    });
+    assert.equal(wrongCode.status, 403);
+    assert.equal(wrongCode.body.error.code, 'INVALID_ADMIN_CODE');
+
+    const validAdmin = await request(adminApp).post('/api/v1/auth/register').send({
+      username: 'ModOne',
+      email: 'mod1@test.com',
+      password: 'Password123',
+      role: 'ADMIN',
+      adminCode: 'SECRET-ADMIN-KEY',
+    });
+    assert.equal(validAdmin.status, 201);
+    assert.equal(validAdmin.body.data.user.role, 'ADMIN');
+    assert.ok(validAdmin.body.data.accessToken);
+  });
+
+  it('rejects non-admin accounts on ADMIN login portal and allows admins', async () => {
+    const adminApp = createApp({
+      UserModel,
+      authRateLimitOptions: { windowMs: 60_000, max: 20 },
+      adminInviteCode: 'SECRET-ADMIN-KEY',
+    });
+
+    await request(adminApp).post('/api/v1/auth/register').send({
+      username: 'NormalUser',
+      email: 'user@test.com',
+      password: 'Password123',
+    });
+    await request(adminApp).post('/api/v1/auth/register').send({
+      username: 'AdminUser',
+      email: 'admin@test.com',
+      password: 'Password123',
+      role: 'ADMIN',
+      adminCode: 'SECRET-ADMIN-KEY',
+    });
+
+    const racerOnAdminPortal = await request(adminApp).post('/api/v1/auth/login').send({
+      email: 'user@test.com',
+      password: 'Password123',
+      portal: 'ADMIN',
+    });
+    assert.equal(racerOnAdminPortal.status, 403);
+    assert.equal(racerOnAdminPortal.body.error.code, 'ADMIN_ROLE_REQUIRED');
+
+    const adminOnAdminPortal = await request(adminApp).post('/api/v1/auth/login').send({
+      email: 'admin@test.com',
+      password: 'Password123',
+      portal: 'ADMIN',
+    });
+    assert.equal(adminOnAdminPortal.status, 200);
+    assert.equal(adminOnAdminPortal.body.data.user.role, 'ADMIN');
+  });
 });
