@@ -5,19 +5,31 @@ export const loginFormSchema = z.object({
   password: z.string().min(1, 'Password is required'),
 });
 
-export const registerFormSchema = z.object({
-  username: z
-    .string()
-    .trim()
-    .min(3, 'Username must be at least 3 characters')
-    .max(24, 'Username cannot exceed 24 characters')
-    .regex(/^[a-zA-Z0-9_-]+$/, 'Only letters, numbers, _ and - are allowed'),
-  email: z.string().trim().toLowerCase().email('Enter a valid email address'),
-  password: z
-    .string()
-    .min(6, 'Password must be at least 6 characters')
-    .max(100, 'Password cannot exceed 100 characters'),
-});
+export const registerFormSchema = z
+  .object({
+    username: z
+      .string()
+      .trim()
+      .min(3, 'Username must be at least 3 characters')
+      .max(24, 'Username cannot exceed 24 characters')
+      .regex(/^[a-zA-Z0-9_-]+$/, 'Only letters, numbers, _ and - are allowed'),
+    email: z.string().trim().toLowerCase().email('Enter a valid email address'),
+    password: z
+      .string()
+      .min(6, 'Password must be at least 6 characters')
+      .max(100, 'Password cannot exceed 100 characters'),
+    role: z.enum(['RACER', 'ADMIN']).optional().default('RACER'),
+    adminCode: z.string().trim().optional(),
+  })
+  .superRefine((data, ctx) => {
+    if (data.role === 'ADMIN' && !data.adminCode) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['adminCode'],
+        message: 'Admin invite code is required for Admin sign up',
+      });
+    }
+  });
 
 export const guestFormSchema = z.object({
   nickname: z
