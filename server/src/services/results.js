@@ -1,6 +1,8 @@
 import { z } from 'zod';
 import Result, { TEXT_MODES } from '../models/Result.js';
 import User from '../models/User.js';
+import KeyStat from '../models/KeyStat.js';
+import { computeKeyStats } from './scoring.js';
 
 const MODE_ALIAS_MAP = {
   quote: 'QUOTE',
@@ -46,6 +48,7 @@ export const saveResultSchema = z.object({
   isPractice: z.boolean().optional(),
   isGuest: z.boolean().optional(),
   role: z.string().optional(),
+  keys: z.array(z.object({ k: z.string(), t: z.number() })).optional(),
   createdAt: z.union([z.number(), z.string(), z.date()]).optional(),
 });
 
@@ -102,15 +105,37 @@ export async function recalculateUserStats(userId, { ResultModel = Result, UserM
   return stats;
 }
 
+export async function updateKeyStatsForRun(
+  userId,
+  text,
+  keys,
+  { KeyStatModel = KeyStat } = {},
+) {
+  if (!KeyStatModel || !text || !Array.isArray(keys) || keys.length === 0) return {};
+  const perKey = computeKeyStats(text, keys);
+  const ops = Object.entries(perKey).map(([keyChar, counts]) =>
+    KeyStatModel.findOneAndUpdate(
+      { userId: String(userId), key: keyChar },
+      { $inc: { presses: counts.presses, errors: counts.errors } },
+      { upsert: true, new: true },
+    ),
+  );
+  await Promise.all(ops);
+  return perKey;
+}
+
 /**
  * Validates and persists a race result with duplicate prevention on (raceId, userId).
  * Guests are skipped from persistence; flagged and practice results are saved but excluded from user stats.
  *
  * @param {object} rawInput
- * @param {{ ResultModel?: typeof Result, UserModel?: typeof User }} [deps]
+ * @param {{ ResultModel?: typeof Result, UserModel?: typeof User, KeyStatModel?: typeof KeyStat }} [deps]
  * @returns {Promise<{ saved: boolean, skipped?: boolean, duplicate?: boolean, reason?: string, result?: object }>}
  */
-export async function saveResult(rawInput, { ResultModel = Result, UserModel = User } = {}) {
+export async function saveResult(
+  rawInput,
+  { ResultModel = Result, UserModel = User, KeyStatModel = KeyStat } = {},
+) {
   const parsed = saveResultSchema.parse(rawInput);
 
   if (
@@ -193,6 +218,10 @@ export async function saveResult(rawInput, { ResultModel = Result, UserModel = U
 
   if (!flagged && !isPractice && !dnf) {
     await recalculateUserStats(parsed.userId, { ResultModel, UserModel });
+  }
+
+  if (!flagged && !dnf && parsed.text && Array.isArray(parsed.keys) && parsed.keys.length > 0) {
+    await updateKeyStatsForRun(parsed.userId, parsed.text, parsed.keys, { KeyStatModel });
   }
 
   return {

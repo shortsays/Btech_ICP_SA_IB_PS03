@@ -1,21 +1,25 @@
 import React, { useEffect, useState } from 'react';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
+import { useAuth } from '../context/AuthContext.jsx';
 import { Badge, Button } from './UI.jsx';
 
 export function Navbar({ nickname = '', connectionStatus }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const location = useLocation();
   const navigate = useNavigate();
+  const { user, logout } = useAuth();
 
   const trimmedName = nickname.trim();
+  const profileHandle = user?.role !== 'GUEST' ? user?.username || trimmedName : trimmedName;
 
   const navItems = [
     { to: '/', label: 'Home', end: true },
     { to: '/practice', label: 'Practice' },
     { to: '/room/new', label: 'Create Room' },
-    ...(trimmedName ? [{ to: `/u/${encodeURIComponent(trimmedName)}`, label: 'Profile' }] : []),
+    { to: '/leaderboard', label: 'Leaderboard' },
+    ...(profileHandle ? [{ to: `/u/${encodeURIComponent(profileHandle)}`, label: 'Profile' }] : []),
     { to: '/texts/submit', label: 'Submit Text' },
-    { to: '/admin', label: 'Admin' },
+    ...(user?.role === 'ADMIN' || !user ? [{ to: '/admin', label: 'Admin' }] : []),
   ];
 
   // Close drawer automatically on route change or Escape key.
@@ -74,17 +78,40 @@ export function Navbar({ nickname = '', connectionStatus }) {
         </div>
 
         <div className="nav-right">
-          {trimmedName && (
-            <Link
-              to={`/u/${encodeURIComponent(trimmedName)}`}
-              className="nav-user-chip"
-              title={`View profile for ${trimmedName}`}
-            >
-              <span className="nav-user-avatar" aria-hidden="true">
-                {trimmedName.charAt(0).toUpperCase()}
-              </span>
-              <span className="nav-user-name">{trimmedName}</span>
-            </Link>
+          {user ? (
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <Link
+                to={profileHandle ? `/u/${encodeURIComponent(profileHandle)}` : '/leaderboard'}
+                className="nav-user-chip"
+                title={`Signed in as ${user.username} (${user.role})`}
+              >
+                <span className="nav-user-avatar" aria-hidden="true">
+                  {user.username.charAt(0).toUpperCase()}
+                </span>
+                <span className="nav-user-name">{user.username}</span>
+              </Link>
+              <Button variant="ghost" size="sm" onClick={logout}>
+                Log Out
+              </Button>
+            </div>
+          ) : (
+            <>
+              {trimmedName && (
+                <Link
+                  to={`/u/${encodeURIComponent(trimmedName)}`}
+                  className="nav-user-chip"
+                  title={`View profile for ${trimmedName}`}
+                >
+                  <span className="nav-user-avatar" aria-hidden="true">
+                    {trimmedName.charAt(0).toUpperCase()}
+                  </span>
+                  <span className="nav-user-name">{trimmedName}</span>
+                </Link>
+              )}
+              <Link to="/login" className="btn btn-secondary btn-sm">
+                Sign In
+              </Link>
+            </>
           )}
 
           <Badge tone={statusTone} dot className="nav-status-badge">
@@ -127,6 +154,15 @@ export function Navbar({ nickname = '', connectionStatus }) {
             {item.label}
           </NavLink>
         ))}
+        {!user && (
+          <NavLink
+            to="/login"
+            onClick={() => setMenuOpen(false)}
+            className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}
+          >
+            Sign In
+          </NavLink>
+        )}
         {!isInRace && (
           <Button
             variant="primary"
